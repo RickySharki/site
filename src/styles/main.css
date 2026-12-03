@@ -1,0 +1,471 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--ink);
+  transition: background-color 220ms var(--ease), color 220ms var(--ease);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.7;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 1.5px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  padding: 0.5rem 0.9rem;
+  background-color: var(--ink);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+/* Header */
+.topbar {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2.25rem 1.5rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.wordmark {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav a {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  transition: color 160ms var(--ease);
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+/* Vercel UI SDK SegmentedControl for Paper / Ink theme switcher */
+.theme-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  isolation: isolate;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.theme-toggle-indicator {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 999px;
+  background-color: var(--indicator-bg);
+  border: 1px solid var(--indicator-border);
+  box-shadow: var(--indicator-shadow);
+  transition-property: top, left, width, height, background-color, border-color;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease);
+}
+
+.theme-toggle-indicator:not([data-visible]) {
+  opacity: 0;
+}
+
+.theme-toggle-indicator[data-activation-direction="none"] {
+  transition: none;
+}
+
+.theme-toggle-item {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: color 160ms var(--ease);
+}
+
+.theme-toggle-item[data-checked] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Main reading column */
+.column {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.intro {
+  padding-top: 5.5rem;
+  padding-bottom: 3.75rem;
+}
+
+.intro h1 {
+  margin: 0 0 1.75rem;
+  font-family: var(--font-serif);
+  font-size: clamp(2.35rem, 4.8vw, 3.35rem);
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.intro p {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-body);
+  color: var(--ink-soft);
+  max-width: 58ch;
+}
+
+.intro p:last-child {
+  margin-bottom: 0;
+}
+
+.intro em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--ink);
+  font-size: 1.08em;
+}
+
+/* Wide generative contour plate */
+.plate-wrap {
+  max-width: var(--plate-max);
+  margin: 0 auto 4.75rem;
+  padding: 0 1.5rem;
+}
+
+.plate {
+  position: relative;
+  height: 290px;
+  background-color: var(--surface);
+  overflow: hidden;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+#contourCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.plate-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.7rem;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+/* Content blocks */
+.block {
+  padding: 3.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.block h2 {
+  margin: 0 0 1.75rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+/* Focus list: hovering gently softens sibling titles while keeping WCAG AA contrast */
+.focus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.focus-item h3 {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--ink);
+  transition: color 180ms var(--ease);
+}
+
+@media (hover: hover) {
+  .focus-list:hover .focus-item h3 {
+    color: var(--ink-soft);
+  }
+
+  .focus-item:hover h3 {
+    color: var(--ink);
+  }
+}
+
+.focus-item p {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--ink-soft);
+  max-width: 60ch;
+}
+
+/* Inline Notes powered by @ui-sdk/solid Accordion */
+.notes-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-entry {
+  border-bottom: 1px solid var(--rule);
+}
+
+.note-entry:first-child {
+  border-top: 1px solid var(--rule);
+}
+
+.note-header {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.note-btn {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 1.05rem 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-title {
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms var(--ease);
+}
+
+.note-btn:hover .note-title {
+  text-decoration-color: var(--ink-soft);
+}
+
+.note-date {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.note-panel {
+  height: var(--accordion-panel-height);
+  overflow: hidden;
+  transition: height 180ms var(--ease);
+}
+
+.note-panel[data-starting-style],
+.note-panel[data-ending-style] {
+  height: 0;
+}
+
+.note-body {
+  padding: 0 0 1.4rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  color: var(--ink-soft);
+  max-width: 56ch;
+  line-height: 1.75;
+}
+
+.note-body p {
+  margin: 0;
+}
+
+/* Footer */
+.colophon {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4.5rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.colophon-links {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+.colophon-links a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+.colophon-links a:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .topbar {
+    padding: 1.5rem 1.15rem 0;
+  }
+
+  .nav-hide-sm {
+    display: none;
+  }
+
+  .column,
+  .plate-wrap,
+  .colophon {
+    padding-left: 1.15rem;
+    padding-right: 1.15rem;
+  }
+
+  .intro {
+    padding-top: 3.5rem;
+    padding-bottom: 2.75rem;
+  }
+
+  .plate {
+    height: 200px;
+  }
+
+  .plate-wrap {
+    margin-bottom: 3.25rem;
+  }
+
+  .plate-caption {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+
+  .note-btn {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar {
+    padding: 1.25rem 0.9rem 0;
+    gap: 0.75rem;
+  }
+
+  .topbar-right {
+    gap: 0.85rem;
+  }
+
+  .nav {
+    gap: 0.85rem;
+  }
+
+  .theme-toggle-item {
+    padding: 0.2rem 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .theme-toggle,
+  .nav {
+    display: none;
+  }
+
+  .note-panel {
+    display: block !important;
+    height: auto !important;
+  }
+}

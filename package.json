@@ -1,0 +1,26 @@
+{
+  "name": "ricky-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@solidjs/web": "^2.0.4",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/solid": "0.1.0-beta.23",
+    "solid-js": "^2.0.4"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "typescript": "^5.9.2",
+    "vite": "^8.4.1"
+  }
+}

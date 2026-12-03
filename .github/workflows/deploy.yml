@@ -1,0 +1,139 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate deployment secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [[ -z "${!name//[[:space:]]/}" ]]; then
+              echo "::error::Missing required GitHub Actions secret $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build
+
+      - name: Publish release
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/var/www/site' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$DEPLOY_PORT < 1 || 10#$DEPLOY_PORT > 65535 )); then
+            echo "::error::DEPLOY_PORT must be a port number between 1 and 65535"
+            exit 1
+          fi
+          if [[ "$DEPLOY_PATH" != /* || "$DEPLOY_PATH" =~ ^/+$ ]]; then
+            echo "::error::DEPLOY_PATH must be an absolute site directory"
+            exit 1
+          fi
+          work=$(mktemp -d "$RUNNER_TEMP/site-ssh.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > identity
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > known_hosts
+          unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
+          ssh_args=(-i identity -p "$DEPLOY_PORT" -o IdentitiesOnly=yes -o BatchMode=yes
+                    -o StrictHostKeyChecking=yes -o UserKnownHostsFile=./known_hosts
+                    -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10)
+          printf -v transport '%s ' ssh "${ssh_args[@]}"
+          host=$DEPLOY_HOST
+          if [[ "$host" == *:* && "$host" != \[*\] ]]; then host="[$host]"; fi
+
+          # Stage on the same filesystem so a retry never rewrites a published SHA.
+          rsync -az --delete --mkpath --protect-args -e "$transport" -- \
+            "$GITHUB_WORKSPACE/dist/" "$DEPLOY_USER@$host:$DEPLOY_PATH/releases/.incoming/"
+
+          printf -v publish 'bash -s -- %q %q' "$DEPLOY_PATH" "$GITHUB_SHA"
+          ssh "${ssh_args[@]}" -l "$DEPLOY_USER" -- "$DEPLOY_HOST" "$publish" <<'REMOTE'
+          set -euo pipefail
+          cd -- "$1"
+          release="releases/$2"
+          test -s releases/.incoming/index.html
+          if [[ -d "$release" ]]; then
+            test -s "$release/index.html"
+            rm -rf -- releases/.incoming
+          else
+            mv -T -- releases/.incoming "$release"
+          fi
+          touch -- "$release"
+
+          # Publish hashed assets into shared/assets before switching current so
+          # visitors with previously served HTML keep loading older chunks.
+          mkdir -p shared/assets
+          if [[ -d "$release/assets" ]]; then
+            find "$release/assets" -mindepth 1 -maxdepth 1 -type f -exec ln -f {} shared/assets/ \;
+          fi
+
+          ln -sfnT -- "$release" current.next
+          mv -Tf -- current.next current
+
+          # Keep current plus the four most recently activated releases.
+          find releases -mindepth 1 -maxdepth 1 -regextype posix-extended -type d \
+            -regex 'releases/[0-9a-f]{40}' ! -name "$2" -printf '%T@ %f\n' |
+            sort -nr | tail -n +5 | while read -r _ sha; do
+              rm -rf -- "releases/$sha"
+            done
+
+          # Prune shared assets no longer referenced by any retained release.
+          shopt -s nullglob
+          find shared/assets -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | while IFS= read -r asset; do
+            keep=0
+            for rel_dir in releases/[0-9a-f]*; do
+              if [[ -f "$rel_dir/assets/$asset" ]]; then
+                keep=1
+                break
+              fi
+            done
+            if (( keep == 0 )); then
+              rm -f -- "shared/assets/$asset"
+            fi
+          done
+          REMOTE
+
+      - name: Check deployed site
+        env:
+          DEPLOY_HEALTHCHECK_URL: ${{ secrets.DEPLOY_HEALTHCHECK_URL }}
+        run: |
+          if [[ -n "$DEPLOY_HEALTHCHECK_URL" ]]; then
+            status=$(curl -fsS --max-time 10 --proto '=http,https' \
+              -o /dev/null -w '%{http_code}' -- "$DEPLOY_HEALTHCHECK_URL")
+            if [[ "$status" != 200 ]]; then
+              echo "::error::Health check returned HTTP $status (expected 200)"
+              exit 1
+            fi
+          fi

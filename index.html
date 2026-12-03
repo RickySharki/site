@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ricky</title>
+    <meta
+      name="description"
+      content="Ricky builds autonomous software, typed TypeScript systems, and quiet interfaces made to endure long after the first demo."
+    />
+    <meta property="og:title" content="Ricky" />
+    <meta
+      property="og:description"
+      content="Autonomous software that stays dependable long after the first demo."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" id="themeColorMeta" content="#fafaf8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var mode = "light";
+        try {
+          var saved = localStorage.getItem("ricky-theme");
+          if (saved === "dark" || saved === "light") {
+            mode = saved;
+          } else if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            mode = "dark";
+          }
+        } catch (e) {
+          if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            mode = "dark";
+          }
+        }
+        document.documentElement.dataset.theme = mode === "dark" ? "dark" : "";
+        var meta = document.getElementById("themeColorMeta");
+        if (meta) {
+          meta.setAttribute("content", mode === "dark" ? "#0c0c0b" : "#fafaf8");
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
