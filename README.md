@@ -22,6 +22,14 @@ npm run build
 npm run preview
 ```
 
+## Agent retrieval (`llms.txt`)
+
+`vite build` generates plain-text Markdown retrieval files directly from `src/data/content.ts` so agent-facing summaries stay in sync with the UI:
+
+- `/llms.txt`: concise `llmstxt.org` index
+- `/llms-full.txt`: single-file English and Chinese reference
+- `/llms/platform.txt`, `/llms/images.txt`, `/llms/tech.txt`: topic-focused documents
+
 ## Deployment / CI/CD
 
 A push to `main` or a manual run of **Deploy site** builds the site with Node.js 24 and publishes it over SSH. Configure these GitHub Actions repository secrets.

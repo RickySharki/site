@@ -1,0 +1,6 @@
+# Public site crawler policy
+# LLMs index: /llms.txt
+# Full context: /llms-full.txt
+
+User-agent: *
+Allow: /

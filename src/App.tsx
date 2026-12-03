@@ -165,6 +165,7 @@ export function App() {
             <a href={GITHUB_URL} target="_blank" rel="noreferrer">
               {copy().footerGithub}
             </a>
+            <a href="/llms.txt">llms.txt</a>
           </div>
         </footer>
       </main>

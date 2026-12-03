@@ -1,4 +1,4 @@
-import type { Locale } from "../state/locale";
+import type { Locale } from "../state/locale.ts";
 
 export type DeckId = "platform" | "images" | "tech";
 

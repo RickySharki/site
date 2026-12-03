@@ -476,7 +476,8 @@ html[data-locale="zh"] .deck-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.25rem;
 }
 
 .sig {
@@ -489,7 +490,8 @@ html[data-locale="zh"] .deck-title {
 .footer-links {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  flex-wrap: wrap;
+  gap: 1.15rem;
   font-size: var(--text-sm);
   color: var(--muted);
 }
@@ -561,6 +563,10 @@ html[data-locale="zh"] .deck-title {
   .deck-tab {
     padding: 0.28rem 0.5rem;
     font-size: 0.78rem;
+  }
+
+  .footer-links {
+    gap: 0.9rem;
   }
 }
 
