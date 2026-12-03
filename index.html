@@ -6,48 +6,60 @@
     <title>Ricky</title>
     <meta
       name="description"
-      content="Ricky builds autonomous software, typed TypeScript systems, and quiet interfaces made to endure long after the first demo."
+      id="metaDescription"
+      content="Ricky is a full-stack and harness engineer at Specific AI building 24/7 AI teammates and reproducible container base images."
     />
     <meta property="og:title" content="Ricky" />
     <meta
       property="og:description"
-      content="Autonomous software that stays dependable long after the first demo."
+      content="Full-stack &amp; Harness Engineer at Specific AI."
     />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" id="themeColorMeta" content="#fafaf8" />
+    <meta name="theme-color" content="#11091c" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
-        var mode = "light";
+        var locale = "en";
+        var stored = null;
         try {
-          var saved = localStorage.getItem("ricky-theme");
-          if (saved === "dark" || saved === "light") {
-            mode = saved;
-          } else if (
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches
-          ) {
-            mode = "dark";
+          var saved = localStorage.getItem("ricky-locale");
+          if (saved === "zh" || saved === "en") {
+            stored = saved;
           }
-        } catch (e) {
-          if (
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches
-          ) {
-            mode = "dark";
+        } catch (e) {}
+
+        if (stored) {
+          locale = stored;
+        } else {
+          var langs =
+            Array.isArray(navigator.languages) && navigator.languages.length > 0
+              ? navigator.languages
+              : navigator.language
+                ? [navigator.language]
+                : [];
+          for (var i = 0; i < langs.length; i++) {
+            var tag = String(langs[i] || "").trim().toLowerCase();
+            if (!tag) continue;
+            if (tag === "zh" || tag.indexOf("zh-") === 0) {
+              locale = "zh";
+              break;
+            }
+            if (tag === "en" || tag.indexOf("en-") === 0) {
+              locale = "en";
+              break;
+            }
           }
         }
-        document.documentElement.dataset.theme = mode === "dark" ? "dark" : "";
-        var meta = document.getElementById("themeColorMeta");
-        if (meta) {
-          meta.setAttribute("content", mode === "dark" ? "#0c0c0b" : "#fafaf8");
-        }
+
+        document.documentElement.dataset.locale = locale;
+        document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
       })();
     </script>
   </head>

@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <style>
-    .bg { fill: #fafaf8; }
-    .fg { fill: #161614; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #0c0c0b; }
-      .fg { fill: #f0efe9; }
-    }
-  </style>
-  <rect class="bg" width="64" height="64" rx="14" />
-  <text class="fg" x="32" y="45" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="38" font-weight="500">R</text>
+  <defs>
+    <linearGradient id="viceGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd670" />
+      <stop offset="52%" stop-color="#ff8a4c" />
+      <stop offset="100%" stop-color="#ff4d8d" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#11091c" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="url(#viceGrad)" stroke-width="2.5" opacity="0.85" />
+  <text x="32" y="46" text-anchor="middle" font-family="'Barlow Condensed', system-ui, sans-serif" font-size="40" font-weight="800" fill="url(#viceGrad)">R</text>
 </svg>

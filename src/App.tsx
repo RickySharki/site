@@ -1,90 +1,173 @@
-import { For } from "solid-js";
-import { focusItems, noteItems } from "./data/content";
-import { createThemeState } from "./state/theme";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { ContourField } from "./components/ContourField";
-import { NotesAccordion } from "./components/NotesAccordion";
-import { TaipeiClock } from "./components/TaipeiClock";
+import { createSignal, onSettled } from "solid-js";
+import avatarUrl from "./assets/avatar.jpg";
+import { LocaleToggle } from "./components/LocaleToggle";
+import { Signature } from "./components/Signature";
+import { ViceSky } from "./components/ViceSky";
+import { WorkDeck } from "./components/WorkDeck";
+import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL, type DeckId } from "./data/content";
+import { createLocaleState } from "./state/locale";
+
+function readHashDeck(): DeckId | null {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (hash === "platform" || hash === "images" || hash === "tech") {
+    return hash;
+  }
+  return null;
+}
 
 export function App() {
-  const { theme, selectTheme } = createThemeState();
+  const { locale, selectLocale } = createLocaleState();
+  const [activeDeck, setActiveDeck] = createSignal<DeckId>(readHashDeck() ?? "platform");
+
+  const copy = () => SITE_COPY[locale()];
+
+  onSettled(() => {
+    const onHashChange = () => {
+      const raw = window.location.hash;
+      if (!raw || raw === "#") {
+        setActiveDeck("platform");
+        return;
+      }
+      const next = readHashDeck();
+      if (next) {
+        setActiveDeck(next);
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  });
+
+  const chooseDeck = (id: DeckId, scrollToDeck = false) => {
+    setActiveDeck(id);
+    if (window.location.hash !== `#${id}`) {
+      history.replaceState(null, "", `#${id}`);
+    }
+    if (scrollToDeck) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document
+        .getElementById("deck")
+        ?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+    }
+  };
 
   return (
     <>
       <a class="skip-link" href="#main-content">
-        Skip to content
+        {copy().skipToContent}
       </a>
 
-      <header class="topbar">
-        <a class="wordmark" href="#top">
-          Ricky
-        </a>
-        <div class="topbar-right">
-          <nav aria-label="Primary">
-            <ul class="nav">
-              <li>
-                <a href="#focus">Focus</a>
-              </li>
-              <li>
-                <a href="#notes">Notes</a>
-              </li>
-              <li class="nav-hide-sm">
-                <a href="https://github.com/RickySharki" target="_blank" rel="noreferrer">
-                  GitHub
-                </a>
-              </li>
-            </ul>
-          </nav>
-          <ThemeToggle theme={theme()} onSelect={selectTheme} />
-        </div>
-      </header>
+      <ViceSky />
 
-      <main id="main-content">
-        <section class="column intro" id="top">
-          <h1>Autonomous software that stays dependable long after the first demo.</h1>
-          <div>
-            <p>
-              I am a systems-minded full-stack engineer working mostly in TypeScript. My work lives
-              where <em>typed agent runtimes</em>, durable state, and quiet interfaces meet.
-            </p>
-            <p>
-              I care about software that feels calm on day two hundred: explicit contracts instead
-              of guesswork, observable execution instead of black boxes, and local-first speed over
-              ornamental layers.
-            </p>
+      <main class="letter-shell" id="main-content">
+        <header class="identity" id="top">
+          <div class="id-left">
+            <div class="avatar-ring">
+              <div class="avatar-inner">
+                <img
+                  src={avatarUrl}
+                  width={60}
+                  height={60}
+                  decoding="async"
+                  alt={copy().avatarAlt}
+                />
+              </div>
+            </div>
+            <div class="name-block">
+              <h1 class="name-wordmark">Ricky</h1>
+              <span class="name-sub">{copy().roleSubtitle}</span>
+            </div>
           </div>
-        </section>
 
-        <ContourField theme={theme()} />
+          <LocaleToggle
+            locale={locale()}
+            ariaLabel={copy().localeSwitcherLabel}
+            onSelect={selectLocale}
+          />
+        </header>
 
-        <section class="column block" id="focus" aria-labelledby="focusHeading">
-          <h2 id="focusHeading">Current focus</h2>
-          <div class="focus-list">
-            <For each={focusItems}>
-              {(item) => (
-                <div class="focus-item">
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </div>
-              )}
-            </For>
+        <article class="prose">
+          <p class="lead">{copy().lead}</p>
+
+          <p>
+            {copy().workLead}
+            <a
+              class="inline-btn"
+              href={copy().companyUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span class="dot-ico dot-company" aria-hidden="true" />
+              {copy().companyName}
+            </a>
+            {copy().workMiddle}
+            <button
+              class="inline-btn"
+              type="button"
+              aria-pressed={activeDeck() === "platform" ? "true" : "false"}
+              onClick={() => chooseDeck("platform", true)}
+            >
+              <span class="dot-ico dot-platform" aria-hidden="true" />
+              {copy().platformToken}
+            </button>
+            {copy().workConnector}
+            <button
+              class="inline-btn"
+              type="button"
+              aria-pressed={activeDeck() === "images" ? "true" : "false"}
+              onClick={() => chooseDeck("images", true)}
+            >
+              <span class="dot-ico dot-images" aria-hidden="true" />
+              {copy().imagesToken}
+            </button>
+            {copy().workEnding}
+          </p>
+
+          <p>
+            {copy().craftLead}
+            <button
+              class="vice-link l-cyan link-btn"
+              type="button"
+              onClick={() => chooseDeck("tech", true)}
+            >
+              {copy().techShelfLink}
+            </button>
+            {copy().craftEnding}
+          </p>
+
+          <p>
+            {copy().contactLead}
+            <a class="vice-link l-pink" href={GITHUB_URL} target="_blank" rel="noreferrer">
+              {copy().githubLabel}
+            </a>
+            {copy().contactMiddle}
+            <a class="vice-link l-gold" href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
+              {copy().companyDomain}
+            </a>
+            {copy().contactEnding}
+          </p>
+        </article>
+
+        <WorkDeck
+          decks={copy().decks}
+          activeDeck={activeDeck()}
+          ariaLabel={copy().deckTabsLabel}
+          onSelect={(id) => chooseDeck(id, false)}
+        />
+
+        <footer class="footer">
+          <Signature ariaLabel={copy().signatureLabel} />
+          <div class="footer-links">
+            <a href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
+              Specific AI
+            </a>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+              {copy().footerGithub}
+            </a>
           </div>
-        </section>
-
-        <section class="column block" id="notes" aria-labelledby="notesHeading">
-          <h2 id="notesHeading">Notes</h2>
-          <NotesAccordion items={noteItems} />
-        </section>
+        </footer>
       </main>
-
-      <footer class="colophon">
-        <div class="colophon-links">
-          <a href="https://github.com/RickySharki" target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-        </div>
-        <TaipeiClock />
-      </footer>
     </>
   );
 }
