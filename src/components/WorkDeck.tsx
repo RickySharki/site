@@ -1,74 +1,68 @@
-import {
-  Tabs,
-  TabsIndicator,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-} from "@ui-sdk/solid/tabs";
-import { For } from "solid-js";
+import { useMemo } from "react";
+import { GlassCard, GlassTabs, type GlassOptics, type GlassTabOption } from "./liquid-glass";
 import type { DeckId, DeckSection } from "../data/content";
 
 export interface WorkDeckProps {
-  decks: readonly DeckSection[];
-  activeDeck: DeckId;
-  ariaLabel: string;
-  onSelect: (id: DeckId) => void;
+  readonly decks: readonly DeckSection[];
+  readonly activeDeck: DeckId;
+  readonly ariaLabel: string;
+  readonly onSelect: (id: DeckId) => void;
 }
 
-function isDeckId(value: string | null): value is DeckId {
-  return value === "platform" || value === "images" || value === "tech";
-}
+const VICE_CARD_OPTICS: GlassOptics = {
+  dark: {
+    tintColor: "#1d1030",
+    tint: 0.72,
+    borderColor: "#ffa8c6",
+    borderAlpha: 0.34,
+    outlineColor: "#11091c",
+    outlineAlpha: 0.28,
+  },
+};
 
-export function WorkDeck(props: WorkDeckProps) {
-  const currentDeck = () =>
-    props.decks.find((deck) => deck.id === props.activeDeck) ?? props.decks[0];
+export function WorkDeck({ decks, activeDeck, ariaLabel, onSelect }: WorkDeckProps) {
+  const options = useMemo<readonly GlassTabOption<DeckId>[]>(
+    () => decks.map((deck) => ({ value: deck.id, label: deck.tabLabel })),
+    [decks],
+  );
+
+  const current = decks.find((deck) => deck.id === activeDeck) ?? decks[0];
 
   return (
-    <section class="deck-card" id="deck" aria-labelledby="deckTitle">
-      <Tabs<DeckId>
-        value={props.activeDeck}
-        onValueChange={(next) => {
-          if (isDeckId(next)) {
-            props.onSelect(next);
-          }
-        }}
-      >
-        <div class="deck-top">
-          <h2 class="deck-title" id="deckTitle">
-            {currentDeck().title}
-          </h2>
-          <TabsList class="deck-tabs" aria-label={props.ariaLabel}>
-            <TabsIndicator class="deck-tabs-indicator" />
-            <For each={props.decks}>
-              {(deck) => (
-                <TabsTab class="deck-tab" value={deck.id}>
-                  {deck.tabLabel}
-                </TabsTab>
-              )}
-            </For>
-          </TabsList>
-        </div>
+    <section className="deck-section" id="deck" aria-labelledby="deck-panel-heading">
+      <div className="deck-controls">
+        <GlassTabs<DeckId>
+          aria-label={ariaLabel}
+          value={activeDeck}
+          onValueChange={onSelect}
+          options={options}
+          size="md"
+          className="border border-pink-200/20 bg-[#1b102d]/70"
+          highlightClassName="bg-[#ff9459]/30 dark:bg-[#ff9459]/35"
+        />
+      </div>
 
-        <For each={props.decks}>
-          {(deck) => (
-            <TabsPanel class="deck-panel" value={deck.id}>
-              <div class="deck-body">
-                <p>{deck.summary}</p>
-                <div class="tech-list">
-                  <For each={deck.rows}>
-                    {(row) => (
-                      <div class="tech-row">
-                        <strong>{row.label}</strong>
-                        <span>{row.detail}</span>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </div>
-            </TabsPanel>
-          )}
-        </For>
-      </Tabs>
+      <GlassCard
+        blur={6}
+        tint={0.72}
+        optics={VICE_CARD_OPTICS}
+        className="rounded-[24px] p-6 sm:p-7"
+        role="region"
+        aria-live="polite"
+      >
+        <h2 className="deck-heading" id="deck-panel-heading">
+          {current.title}
+        </h2>
+        <p className="deck-summary">{current.summary}</p>
+        <ul className="deck-list">
+          {current.rows.map((row) => (
+            <li className="deck-row" key={row.label}>
+              <span className="deck-row-label">{row.label}</span>
+              <span className="deck-row-detail">{row.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </GlassCard>
     </section>
   );
 }

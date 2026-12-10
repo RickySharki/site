@@ -68,7 +68,7 @@ function buildLlmsIndex(): string {
     "",
     `> Personal website of Ricky, a ${en.roleSubtitle} at Specific AI building 24/7 AI teammates for global growth and reproducible container base images.`,
     "",
-    "This site is a client-rendered Solid 2.0 web application with automatic and manual English/Chinese switching. Use this index or the linked plain-text Markdown documents below to retrieve Ricky's public profile, engineering responsibilities at Specific AI, and technical shelf without executing browser JavaScript.",
+    "This site is a client-rendered React + TanStack Router web application with automatic and manual English/Chinese switching. Use this index or the linked plain-text Markdown documents below to retrieve Ricky's public profile, engineering responsibilities at Specific AI, and technical shelf without executing browser JavaScript.",
     "",
     "## Core Areas",
     "",

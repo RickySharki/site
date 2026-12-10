@@ -12,7 +12,7 @@
 
 ## 3. Visual, Content & Technical Conventions
 
-- **Stack**: SolidJS 2.0 (`solid-js`, `@solidjs/web`), Vercel UI SDK (`@ui-sdk/solid`), Vite, and TypeScript.
+- **Stack**: React 19, TanStack Router, Liquid Glass UI (`@ui-sdk/react`, MIT-licensed WebGL2 engine from `bilalgursen/liquid-glass`), Tailwind CSS v4, Vite, and TypeScript.
 - **Visual style**: GTA 6 **Vice Dusk** theme. Do not add contour, bar, or decorative `<canvas>` line effects. Keep the portrait avatar tightly cropped without excess empty margin.
 - **Localization**: Support both English (`en`) and Simplified Chinese (`zh-CN`), automatically detected from browser language preferences (`navigator.languages`) with manual switching and persistence.
 - **Copy & identity**:

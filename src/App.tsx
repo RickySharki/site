@@ -1,13 +1,14 @@
-import { createSignal, onSettled } from "solid-js";
+import { useCallback, useEffect, useState } from "react";
 import avatarUrl from "./assets/avatar.jpg";
+import { GlassButton } from "./components/liquid-glass";
 import { LocaleToggle } from "./components/LocaleToggle";
 import { Signature } from "./components/Signature";
-import { ViceSky } from "./components/ViceSky";
 import { WorkDeck } from "./components/WorkDeck";
 import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL, type DeckId } from "./data/content";
-import { createLocaleState } from "./state/locale";
+import { useLocale } from "./state/locale";
 
 function readHashDeck(): DeckId | null {
+  if (typeof window === "undefined") return null;
   const hash = window.location.hash.replace(/^#/, "");
   if (hash === "platform" || hash === "images" || hash === "tech") {
     return hash;
@@ -15,13 +16,13 @@ function readHashDeck(): DeckId | null {
   return null;
 }
 
-export function App() {
-  const { locale, selectLocale } = createLocaleState();
-  const [activeDeck, setActiveDeck] = createSignal<DeckId>(readHashDeck() ?? "platform");
+export function HomePage() {
+  const { locale, selectLocale } = useLocale();
+  const [activeDeck, setActiveDeck] = useState<DeckId>(() => readHashDeck() ?? "platform");
 
-  const copy = () => SITE_COPY[locale()];
+  const copy = SITE_COPY[locale];
 
-  onSettled(() => {
+  useEffect(() => {
     const onHashChange = () => {
       const raw = window.location.hash;
       if (!raw || raw === "#") {
@@ -31,15 +32,18 @@ export function App() {
       const next = readHashDeck();
       if (next) {
         setActiveDeck(next);
+        document.getElementById("deck")?.scrollIntoView({ block: "start", behavior: "instant" });
       }
     };
+    const frame = window.requestAnimationFrame(onHashChange);
     window.addEventListener("hashchange", onHashChange);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", onHashChange);
     };
-  });
+  }, []);
 
-  const chooseDeck = (id: DeckId, scrollToDeck = false) => {
+  const chooseDeck = useCallback((id: DeckId, scrollToDeck = false) => {
     setActiveDeck(id);
     if (window.location.hash !== `#${id}`) {
       history.replaceState(null, "", `#${id}`);
@@ -50,122 +54,135 @@ export function App() {
         .getElementById("deck")
         ?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
     }
-  };
+  }, []);
 
   return (
     <>
-      <a class="skip-link" href="#main-content">
-        {copy().skipToContent}
+      <a className="skip-link" href="#main-content">
+        {copy.skipToContent}
       </a>
 
-      <ViceSky />
-
-      <main class="letter-shell" id="main-content">
-        <header class="identity" id="top">
-          <div class="id-left">
-            <div class="avatar-ring">
-              <div class="avatar-inner">
+      <main className="letter-shell" id="main-content">
+        <header className="identity" id="top">
+          <div className="id-left">
+            <div className="avatar-ring">
+              <div className="avatar-inner">
                 <img
                   src={avatarUrl}
                   width={60}
                   height={60}
                   decoding="async"
-                  alt={copy().avatarAlt}
+                  alt={copy.avatarAlt}
                 />
               </div>
             </div>
-            <div class="name-block">
-              <h1 class="name-wordmark">Ricky</h1>
-              <span class="name-sub">{copy().roleSubtitle}</span>
+            <div className="name-block">
+              <h1 className="name-wordmark">Ricky</h1>
+              <span className="name-sub">{copy.roleSubtitle}</span>
             </div>
           </div>
 
           <LocaleToggle
-            locale={locale()}
-            ariaLabel={copy().localeSwitcherLabel}
+            locale={locale}
+            ariaLabel={copy.localeSwitcherLabel}
             onSelect={selectLocale}
           />
         </header>
 
-        <article class="prose">
-          <p class="lead">{copy().lead}</p>
+        <article className="prose" onClick={(event) => {
+          const control = event.target instanceof Element && event.target.closest("button, .inline-btn");
+          if (!control || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          for (const animation of control.getAnimations()) {
+            if (animation.id === "press-feedback") animation.cancel();
+          }
+          control.animate([
+            { scale: "0.96" }, { scale: "0.96", offset: 0.2 }, { scale: "1" },
+          ], { id: "press-feedback", duration: 160, easing: "linear" });
+        }}>
+          <p className="lead">{copy.lead}</p>
 
           <p>
-            {copy().workLead}
+            {copy.workLead}
             <a
-              class="inline-btn"
-              href={copy().companyUrl}
+              className="inline-btn"
+              href={copy.companyUrl}
               target="_blank"
               rel="noreferrer"
             >
-              <span class="dot-ico dot-company" aria-hidden="true" />
-              {copy().companyName}
+              <span className="dot-ico dot-company" aria-hidden="true" />
+              {copy.companyName}
             </a>
-            {copy().workMiddle}
+            {copy.workMiddle}
             <button
-              class="inline-btn"
+              className="inline-btn"
               type="button"
-              aria-pressed={activeDeck() === "platform" ? "true" : "false"}
+              aria-pressed={activeDeck === "platform"}
               onClick={() => chooseDeck("platform", true)}
             >
-              <span class="dot-ico dot-platform" aria-hidden="true" />
-              {copy().platformToken}
+              <span className="dot-ico dot-platform" aria-hidden="true" />
+              {copy.platformToken}
             </button>
-            {copy().workConnector}
+            {copy.workConnector}
             <button
-              class="inline-btn"
+              className="inline-btn"
               type="button"
-              aria-pressed={activeDeck() === "images" ? "true" : "false"}
+              aria-pressed={activeDeck === "images"}
               onClick={() => chooseDeck("images", true)}
             >
-              <span class="dot-ico dot-images" aria-hidden="true" />
-              {copy().imagesToken}
+              <span className="dot-ico dot-images" aria-hidden="true" />
+              {copy.imagesToken}
             </button>
-            {copy().workEnding}
+            {copy.workEnding}
           </p>
 
           <p>
-            {copy().craftLead}
+            {copy.craftLead}
             <button
-              class="vice-link l-cyan link-btn"
+              className="vice-link l-cyan link-btn"
               type="button"
               onClick={() => chooseDeck("tech", true)}
             >
-              {copy().techShelfLink}
+              {copy.techShelfLink}
             </button>
-            {copy().craftEnding}
+            {copy.craftEnding}
           </p>
 
           <p>
-            {copy().contactLead}
-            <a class="vice-link l-pink" href={GITHUB_URL} target="_blank" rel="noreferrer">
-              {copy().githubLabel}
+            {copy.contactLead}
+            <a className="vice-link l-pink" href={GITHUB_URL} target="_blank" rel="noreferrer">
+              {copy.githubLabel}
             </a>
-            {copy().contactMiddle}
-            <a class="vice-link l-gold" href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
-              {copy().companyDomain}
+            {copy.contactMiddle}
+            <a className="vice-link l-gold" href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
+              {copy.companyDomain}
             </a>
-            {copy().contactEnding}
+            {copy.contactEnding}
           </p>
         </article>
 
         <WorkDeck
-          decks={copy().decks}
-          activeDeck={activeDeck()}
-          ariaLabel={copy().deckTabsLabel}
+          decks={copy.decks}
+          activeDeck={activeDeck}
+          ariaLabel={copy.deckTabsLabel}
           onSelect={(id) => chooseDeck(id, false)}
         />
 
-        <footer class="footer">
-          <Signature ariaLabel={copy().signatureLabel} />
-          <div class="footer-links">
-            <a href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
-              Specific AI
+        <footer className="footer">
+          <Signature ariaLabel={copy.signatureLabel} />
+          <div className="footer-actions">
+            <GlassButton asChild size="sm" pull={false} tint={0.35}>
+              <a href={SPECIFIC_AI_URL} target="_blank" rel="noreferrer">
+                Specific AI
+              </a>
+            </GlassButton>
+            <GlassButton asChild size="sm" pull={false} tint={0.35}>
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+                {copy.footerGithub}
+              </a>
+            </GlassButton>
+            <a className="footer-plain-link" href="/llms.txt">
+              llms.txt
             </a>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-              {copy().footerGithub}
-            </a>
-            <a href="/llms.txt">llms.txt</a>
           </div>
         </footer>
       </main>

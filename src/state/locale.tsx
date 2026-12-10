@@ -1,4 +1,12 @@
-import { createEffect, createSignal, onSettled } from "solid-js";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 export type Locale = "en" | "zh";
 
@@ -29,6 +37,7 @@ function readStoredLocale(): Locale | null {
 }
 
 export function detectBrowserLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
   const candidates =
     Array.isArray(navigator.languages) && navigator.languages.length > 0
       ? navigator.languages
@@ -47,6 +56,7 @@ export function detectBrowserLocale(): Locale {
 }
 
 function getInitialLocale(): Locale {
+  if (typeof window === "undefined") return "en";
   const stored = readStoredLocale();
   if (stored) return stored;
 
@@ -57,6 +67,7 @@ function getInitialLocale(): Locale {
 }
 
 function syncDocumentLocale(locale: Locale): void {
+  if (typeof document === "undefined") return;
   const meta = DOCUMENT_META[locale];
   document.documentElement.dataset.locale = locale;
   document.documentElement.lang = meta.lang;
@@ -68,37 +79,53 @@ function syncDocumentLocale(locale: Locale): void {
   }
 }
 
-export function createLocaleState() {
-  let hasManualSelection = readStoredLocale() !== null;
-  const [locale, setLocaleSignal] = createSignal<Locale>(getInitialLocale());
+interface LocaleContextValue {
+  readonly locale: Locale;
+  readonly selectLocale: (next: Locale) => void;
+}
 
-  createEffect(
-    () => locale(),
-    (next) => {
-      syncDocumentLocale(next);
-    },
-  );
+const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-  onSettled(() => {
+export function LocaleProvider({ children }: { children: ReactNode }) {
+  const hasManualRef = useRef<boolean>(readStoredLocale() !== null);
+  const [locale, setLocale] = useState<Locale>(getInitialLocale);
+
+  useEffect(() => {
+    syncDocumentLocale(locale);
+  }, [locale]);
+
+  useEffect(() => {
     const onLanguageChange = () => {
-      if (hasManualSelection || readStoredLocale() !== null) return;
-      setLocaleSignal(detectBrowserLocale());
+      if (hasManualRef.current || readStoredLocale() !== null) return;
+      setLocale(detectBrowserLocale());
     };
     window.addEventListener("languagechange", onLanguageChange);
     return () => {
       window.removeEventListener("languagechange", onLanguageChange);
     };
-  });
+  }, []);
 
-  const selectLocale = (next: Locale) => {
-    hasManualSelection = true;
-    setLocaleSignal(next);
+  const selectLocale = useCallback((next: Locale) => {
+    hasManualRef.current = true;
+    setLocale(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Ignore storage errors in restricted browsing contexts.
     }
-  };
+  }, []);
 
-  return { locale, selectLocale };
+  return (
+    <LocaleContext.Provider value={{ locale, selectLocale }}>
+      {children}
+    </LocaleContext.Provider>
+  );
+}
+
+export function useLocale(): LocaleContextValue {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) {
+    throw new Error("useLocale must be used inside LocaleProvider");
+  }
+  return ctx;
 }

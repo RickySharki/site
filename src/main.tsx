@@ -1,10 +1,16 @@
-import "./styles/tokens.css";
+import { RouterProvider } from "@tanstack/react-router";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { router } from "./router";
 import "./styles/main.css";
 
-import { render } from "@solidjs/web";
-import { App } from "./App";
-
 const root = document.getElementById("app");
-if (root) {
-  render(() => <App />, root);
+if (!root) {
+  throw new Error("Missing #app mount root");
 }
+
+createRoot(root).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+);
