@@ -435,6 +435,12 @@ body {
   padding-bottom: 2px;
 }
 
+@media (max-width: 360px) {
+  .deck-controls [role="radio"] {
+    padding-inline: 0.45rem;
+  }
+}
+
 .deck-heading {
   margin: 0 0 0.55rem;
   font-family: var(--font-display);
