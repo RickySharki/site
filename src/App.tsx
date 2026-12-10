@@ -86,7 +86,16 @@ export function HomePage() {
           />
         </header>
 
-        <article className="prose">
+        <article className="prose" onClick={(event) => {
+          const control = event.target instanceof Element && event.target.closest("button, .inline-btn");
+          if (!control || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          for (const animation of control.getAnimations()) {
+            if (animation.id === "press-feedback") animation.cancel();
+          }
+          control.animate([
+            { scale: "0.96" }, { scale: "0.96", offset: 0.2 }, { scale: "1" },
+          ], { id: "press-feedback", duration: 160, easing: "linear" });
+        }}>
           <p className="lead">{copy.lead}</p>
 
           <p>

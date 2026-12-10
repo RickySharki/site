@@ -1,7 +1,36 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { buildLlmsFiles } from "./src/lib/llms.ts";
+
+// Ship the license and notice files for packages actually included in the browser bundle.
+function browserLicenses(): Plugin {
+  return {
+    name: "browser-licenses",
+    generateBundle(_, bundle) {
+      const roots = new Set<string>();
+      for (const file of Object.values(bundle)) {
+        if (file.type !== "chunk") continue;
+        for (const id of Object.keys(file.modules)) {
+          const match = id.replace(/^\0/, "").match(/^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//);
+          if (match) roots.add(match[1]);
+        }
+      }
+      const texts = [readFileSync("src/components/liquid-glass/LICENSE", "utf8")];
+      for (const root of [...roots].sort()) {
+        const { name, version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+        const notices = readdirSync(root).filter(f => /^(licen[sc]e|notice|copying)(?:$|[.-])/i.test(f));
+        if (!notices.length) this.error(`Missing license for ${name}`);
+        for (const file of notices.sort()) {
+          texts.push(`${name}@${version} — ${file}\n${readFileSync(join(root, file), "utf8")}`);
+        }
+      }
+      this.emitFile({ type: "asset", fileName: "third-party-licenses.txt", source: texts.join("\n\n") });
+    },
+  };
+}
 
 function llmsTxtPlugin(): Plugin {
   const files = buildLlmsFiles();
@@ -45,7 +74,7 @@ function llmsTxtPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), llmsTxtPlugin()],
+  plugins: [react(), tailwindcss(), llmsTxtPlugin(), browserLicenses()],
   resolve: {
     alias: {
       "@": new URL("./src", import.meta.url).pathname,

@@ -5,7 +5,6 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { HomePage } from "./App";
-import { NotFoundPage } from "./components/NotFoundPage";
 import { ViceSky } from "./components/ViceSky";
 import { LocaleProvider } from "./state/locale";
 
@@ -20,7 +19,6 @@ function RootLayout() {
 
 const rootRoute = createRootRoute({
   component: RootLayout,
-  notFoundComponent: NotFoundPage,
 });
 
 const indexRoute = createRoute({
@@ -33,7 +31,6 @@ const routeTree = rootRoute.addChildren([indexRoute]);
 
 export const router = createRouter({
   routeTree,
-  defaultNotFoundComponent: NotFoundPage,
 });
 
 declare module "@tanstack/react-router" {

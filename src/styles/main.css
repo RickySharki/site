@@ -330,6 +330,11 @@ body {
     transform 180ms var(--ease);
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .inline-btn { transition-delay: 105ms; }
+  .inline-btn:hover, .inline-btn:focus-visible { transition-delay: 0ms; }
+}
+
 .inline-btn:hover {
   border-color: var(--border-strong);
   background: rgba(45, 24, 72, 0.88);
