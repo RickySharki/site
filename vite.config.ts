@@ -1,4 +1,5 @@
-import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { buildLlmsFiles } from "./src/lib/llms.ts";
 
@@ -10,11 +11,12 @@ function llmsTxtPlugin(): Plugin {
     name: "generate-llms-txt",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.method !== "GET" && req.method !== "HEAD") {
+        const request = req as { method?: string; url?: string };
+        if (request.method !== "GET" && request.method !== "HEAD") {
           next();
           return;
         }
-        const pathname = (req.url ?? "").split("?")[0].replace(/^\/+/, "");
+        const pathname = (request.url ?? "").split("?")[0].replace(/^\/+/, "");
         const content = fileMap.get(pathname);
         if (content === undefined) {
           next();
@@ -23,7 +25,7 @@ function llmsTxtPlugin(): Plugin {
         res.statusCode = 200;
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.setHeader("Cache-Control", "no-cache");
-        if (req.method === "HEAD") {
+        if (request.method === "HEAD") {
           res.end();
           return;
         }
@@ -43,7 +45,12 @@ function llmsTxtPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [solid(), llmsTxtPlugin()],
+  plugins: [react(), tailwindcss(), llmsTxtPlugin()],
+  resolve: {
+    alias: {
+      "@": new URL("./src", import.meta.url).pathname,
+    },
+  },
   optimizeDeps: {
     exclude: ["@ui-sdk/core"],
   },

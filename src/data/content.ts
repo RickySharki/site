@@ -1,4 +1,4 @@
-import type { Locale } from "../state/locale.ts";
+import type { Locale } from "../state/locale.tsx";
 
 export type DeckId = "platform" | "images" | "tech";
 
@@ -13,6 +13,12 @@ export interface DeckSection {
   readonly title: string;
   readonly summary: string;
   readonly rows: readonly DeckRow[];
+}
+
+export interface NotFoundCopy {
+  readonly heading: string;
+  readonly message: string;
+  readonly backHome: string;
 }
 
 export interface SiteCopy {
@@ -41,6 +47,7 @@ export interface SiteCopy {
   readonly contactEnding: string;
   readonly footerGithub: string;
   readonly decks: readonly DeckSection[];
+  readonly notFound: NotFoundCopy;
 }
 
 export const GITHUB_URL = "https://github.com/RickySharki";
@@ -130,7 +137,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
           },
           {
             label: "Modern Frontend Craft",
-            detail: "Solid 2.0, headless UI primitives & speed",
+            detail: "React, TanStack Router & WebGL2 Liquid Glass",
           },
           {
             label: "Zero-Downtime Delivery",
@@ -139,6 +146,11 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
         ],
       },
     ],
+    notFound: {
+      heading: "Page not found",
+      message: "The path you requested does not exist on this site.",
+      backHome: "Back to home",
+    },
   },
   zh: {
     skipToContent: "跳至正文",
@@ -222,7 +234,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
           },
           {
             label: "现代前端架构",
-            detail: "Solid 2.0、无头 UI 原语与极致响应",
+            detail: "React、TanStack Router 与 WebGL2 液态玻璃",
           },
           {
             label: "零停机交付基建",
@@ -231,5 +243,10 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
         ],
       },
     ],
+    notFound: {
+      heading: "页面未找到",
+      message: "你访问的路径不存在。",
+      backHome: "返回首页",
+    },
   },
 };

@@ -1,6 +1,6 @@
 # Ricky
 
-Personal website built with Solid 2.0, Vercel UI SDK (`@ui-sdk/solid`), Vite, and TypeScript in a GTA 6 Vice Dusk theme, with automatic browser locale detection and manual English / Chinese switching.
+Personal website built with React 19, TanStack Router, Liquid Glass UI (`@ui-sdk/react`, WebGL2 engine from `bilalgursen/liquid-glass`), Tailwind CSS v4, Vite, and TypeScript in a GTA 6 Vice Dusk theme, with automatic browser locale detection and manual English / Chinese switching.
 
 ## Requirements
 

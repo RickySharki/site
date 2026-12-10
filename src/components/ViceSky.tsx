@@ -1,17 +1,17 @@
 export function ViceSky() {
   return (
-    <div class="sky-art" aria-hidden="true">
+    <div className="sky-art" aria-hidden="true">
       <svg
-        class="sky-svg"
+        className="sky-svg"
         viewBox="0 0 1440 220"
         preserveAspectRatio="xMidYMax slice"
         fill="none"
       >
         <defs>
           <linearGradient id="viceSunDisc" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#fff0a8" />
-            <stop offset="55%" stop-color="#ff8a4c" />
-            <stop offset="100%" stop-color="#ff4d8d" stop-opacity="0.2" />
+            <stop offset="0%" stopColor="#fff0a8" />
+            <stop offset="55%" stopColor="#ff8a4c" />
+            <stop offset="100%" stopColor="#ff4d8d" stopOpacity="0.2" />
           </linearGradient>
         </defs>
         <circle cx="960" cy="175" r="96" fill="url(#viceSunDisc)" opacity="0.88" />

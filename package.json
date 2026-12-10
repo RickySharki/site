@@ -13,14 +13,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@solidjs/web": "^2.0.4",
-    "@ui-sdk/core": "0.1.0-beta.23",
-    "@ui-sdk/solid": "0.1.0-beta.23",
-    "solid-js": "^2.0.4"
+    "@tanstack/react-router": "^1.120.0",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.0",
     "typescript": "^5.9.2",
-    "vite": "^8.4.1"
+    "vite": "^6.3.5"
   }
 }
