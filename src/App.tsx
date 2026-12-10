@@ -32,10 +32,13 @@ export function HomePage() {
       const next = readHashDeck();
       if (next) {
         setActiveDeck(next);
+        document.getElementById("deck")?.scrollIntoView({ block: "start", behavior: "instant" });
       }
     };
+    const frame = window.requestAnimationFrame(onHashChange);
     window.addEventListener("hashchange", onHashChange);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", onHashChange);
     };
   }, []);
