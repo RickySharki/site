@@ -10,7 +10,8 @@ function browserLicenses(): Plugin {
   return {
     name: "browser-licenses",
     generateBundle(_, bundle) {
-      const roots = new Set<string>();
+      // Tailwind Preflight ships in the stylesheet, outside the JavaScript module graph.
+      const roots = new Set<string>(["node_modules/tailwindcss"]);
       for (const file of Object.values(bundle)) {
         if (file.type !== "chunk") continue;
         for (const id of Object.keys(file.modules)) {
