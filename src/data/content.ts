@@ -16,6 +16,8 @@ export interface DeckSection {
 }
 
 export interface SiteCopy {
+  readonly work: string;
+  readonly projects: readonly (readonly [string, string, string])[];
   readonly intro: string;
   readonly details: string;
   readonly collapse: string;
@@ -51,7 +53,13 @@ export const SPECIFIC_AI_URL = "https://specific-ai.com";
 
 export const SITE_COPY: Record<Locale, SiteCopy> = {
   en: {
-    intro: "At Specific AI, I build the platform that keeps AI teammates running reliably in production.",
+    intro: "I build AI teammates at Specific AI. My work spans cloud runtimes, tools for agents you bring yourself, and command lines agents can learn from.",
+    work: "Explore my work",
+    projects: [
+      ["Cloud Agent", "What survives a disconnect?", "I built a PostgreSQL-backed cloud runtime with workspace checkpoints. Drop the connection after a send, then recover without sending twice."],
+      ["BYOA", "Bring your own agent.", "I explore how different agents can work from the same context. Pick a topic and take a source-backed prompt to your own agent."],
+      ["CLI", "Make errors actionable.", "I design CLI schemas and error responses for agents. Run this sample command, then use the returned constraint to correct it."],
+    ],
     details: "Details",
     collapse: "Hide details",
     skipToContent: "Skip to content",
@@ -128,26 +136,32 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
         tabLabel: "Tech Shelf",
         title: "Tech Shelf",
         summary:
-          "Reserved shelf for upcoming engineering writeups, harness architecture notes, and technical tools as I publish them here.",
+          "Three engineering decisions behind this site, from the way a glass panel opens to how a new release goes live.",
         rows: [
           {
-            label: "Harness Engineering",
-            detail: "Durable loops, typed contracts & recovery",
+            label: "Motion",
+            detail: "The panel and its glass edge share one animation clock.",
           },
           {
-            label: "Modern Frontend Craft",
-            detail: "React, TanStack Router & WebGL2 Liquid Glass",
+            label: "Accessibility",
+            detail: "Reduced motion opens the panel immediately.",
           },
           {
-            label: "Zero-Downtime Delivery",
-            detail: "Atomic deploys, base images & observability",
+            label: "Delivery",
+            detail: "Each release switches atomically and gets an HTTP check.",
           },
         ],
       },
     ],
   },
   zh: {
-    intro: "我在 Specific AI 构建 AI 员工平台，让自主软件在真实环境里长期稳定运行。",
+    intro: "我在 Specific AI 做 AI 员工。我构建云端 Agent，探索如何接入你自己的 Agent，也设计让它读懂错误、自己修正的 CLI。",
+    work: "看看我的工作",
+    projects: [
+      ["云端 Agent", "断线之后，任务怎么办？", "我为云端 Agent 构建了基于 PostgreSQL 的运行时，把任务进度和工作区关联起来。试试在发送后断网，再从检查点恢复。"],
+      ["BYOA", "带上你自己的 Agent。", "我在探索如何让不同 Agent 使用同一份上下文。选择主题，生成一条带公开资料地址的任务，交给你常用的 Agent。"],
+      ["CLI", "让错误也能指导下一步。", "我设计面向 Agent 的命令结构、参数约束和错误反馈。先运行一次，再按返回的提示修正参数。这里用一条示例命令演示。"],
+    ],
     details: "工作细节",
     collapse: "收起细节",
     skipToContent: "跳至正文",
@@ -223,19 +237,19 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
         tabLabel: "技术货架",
         title: "技术货架",
         summary:
-          "为后续持续补充的技术项预留的展架，将用来分享 Harness 工程实践、系统笔记与自研工具。",
+          "从眼前这张玻璃卡片如何展开，到新版网站如何上线，这里收录了我建站时做的三个技术选择。",
         rows: [
           {
-            label: "Harness 工程实践",
-            detail: "长周期执行闭环、类型契约与异常恢复",
+            label: "动效",
+            detail: "卡片展开与玻璃边缘共用同一个动画时钟。",
           },
           {
-            label: "现代前端架构",
-            detail: "React、TanStack Router 与 WebGL2 液态玻璃",
+            label: "无障碍",
+            detail: "开启减少动态效果后，面板直接展开。",
           },
           {
-            label: "零停机交付基建",
-            detail: "原子发布、基础镜像与可观测性",
+            label: "发布",
+            detail: "原子切换版本，上线后检查 HTTP 响应。",
           },
         ],
       },
