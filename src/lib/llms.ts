@@ -66,9 +66,9 @@ function buildLlmsIndex(): string {
   return [
     "# Ricky",
     "",
-    `> Personal website of Ricky, a ${en.roleSubtitle} at Specific AI building 24/7 AI teammates for global growth and reproducible container base images.`,
+    `> Personal site of Ricky, a ${en.roleSubtitle} at Specific AI. Explore cloud runtimes, BYOA workflows, agent-facing CLIs and container base images.`,
     "",
-    "This site is a client-rendered React + TanStack Router web application with automatic and manual English/Chinese switching. Use this index or the linked plain-text Markdown documents below to retrieve Ricky's public profile, engineering responsibilities at Specific AI, and technical shelf without executing browser JavaScript.",
+    "Read the linked Markdown files for Ricky’s public profile, engineering work and tech shelf in English and Chinese. No browser JavaScript is required.",
     "",
     "## Core Areas",
     "",
@@ -133,7 +133,7 @@ function buildLlmsFull(): string {
   return [
     "# Ricky (Full Agent Context)",
     "",
-    `> Complete English and Chinese public reference for Ricky, ${en.roleSubtitle} at Specific AI.`,
+    `> English and Chinese reference for Ricky, ${en.roleSubtitle} at Specific AI. The three playback examples use illustrative data.`,
     "",
     "## Identity",
     "",

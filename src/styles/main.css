@@ -380,7 +380,7 @@ footer { flex-wrap: wrap; }
 #shelf { width: 100%; margin-block: 24px; }
 #deck { max-width: 720px; margin: 12px auto 32px; }
 .masthead { position: absolute; z-index: 3; width: 100%; height: 80px; }
-.stage { height: 170svh; min-height: 1020px; --progress: 0; }
+.stage { view-timeline-name: --intro; }
 .poster {
   position: sticky;
   top: 0;
@@ -395,7 +395,6 @@ footer { flex-wrap: wrap; }
 .poster video {
   object-fit: cover;
   object-position: 53% 29%;
-  scale: calc(1 + var(--progress) * .18);
   transform-origin: 62% 25%;
 }
 .poster::after {
@@ -421,7 +420,7 @@ h1, .manifesto, #lab h2 {
   line-height: 1;
   letter-spacing: -.08em;
 }
-.profile-copy, .manifesto { position: relative; z-index: 1; transition: opacity .36s, transform .55s var(--settle); }
+.profile-copy, .manifesto { position: relative; z-index: 1; }
 .profile-copy { width: 51%; }
 small, .scroll-cue { font: 700 clamp(11px, 1vw, 15px) ui-monospace, monospace; letter-spacing: .08em; }
 .profile-copy small, .manifesto small { color: #ffc391; }
@@ -429,7 +428,7 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
 .role { font-size: clamp(24px, 2.65vw, 52px); font-weight: 800; letter-spacing: -.045em; line-height: 1.18; }
 .bio { color: #f2e9ec; font-size: clamp(15px, 1.22vw, 21px); max-width: 26em; line-height: 1.7; margin: 18px 0 28px; }
 .links { display:flex; gap: 14px; }
-.links a, .console button {
+.links a {
   padding: 15px 26px;
   border: 1px solid #ffffff62;
   box-shadow: 0 4px #572939;
@@ -437,18 +436,15 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
   cursor: pointer;
   transition: transform .25s var(--spring), background .25s, color .25s;
 }
-.links .explore, .console button { background: var(--red); color: #100f13; border-color: transparent; }
+.links .explore { background: var(--red); color: #100f13; border-color: transparent; }
 .links span { padding-left: 14px; }
-.links a:hover, .console button:hover { transform: translateY(-4px); }
-.links a:active, .console button:active { transform: scale(.96); }
+.links a:hover { transform: translateY(-4px); }
+.links a:active { transform: scale(.96); }
 .scroll-cue { position: absolute; bottom: 6%; left: var(--pad); animation: cue 1.6s infinite alternate; }
 @keyframes cue { to { translate: 0 7px; } }
 .manifesto { position: absolute; opacity: 0; pointer-events: none; font-size: min(4.45vw, 84px); transform: translateY(80px); }
 :lang(zh-CN).manifesto { font-size: 6.2vw; line-height: 1.2; }
 .manifesto small { display: block; margin-bottom: 32px; }
-.second .manifesto { opacity: 1; transform: none; }
-.second .profile-copy:not(:focus-within) { opacity: 0; pointer-events: none; transform: translateY(-80px); }
-.second .profile-copy:focus-within + .manifesto { opacity: 0; }
 .experiment {
   position: relative;
   min-height: 100svh;
@@ -462,50 +458,88 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
   background: var(--paper);
 }
 #byoa { background: #16141b; color: var(--paper); }
-#byoa .console { border: 1px solid #ffffff50; background: #211f26; }
+#byoa .replay { border-color: #63506d; background: #211f26; }
 #cli { background: var(--red); }
-#cli .console { box-shadow: 7px 8px var(--paper); }
+#cli .replay { box-shadow: 7px 8px var(--paper); font-family: ui-monospace, monospace; }
 #lab h2 { font-size: min(9vw, 150px); margin: 26px 0; }
 .experiment { background-image: radial-gradient(#7e495226 1px, transparent 1px); background-size: 8px 8px; }
 .experiment h3 { font-size: clamp(24px, 2.5vw, 46px); line-height: 1.12; font-weight: 800; letter-spacing: -.04em; }
 .experiment p { font-size: clamp(16px, 1.4vw, 23px); line-height: 1.7; margin-top: 22px; max-width: 30em; }
 .next { position: absolute; bottom: 5%; left: var(--pad); font: bold 14px monospace; }
-@supports (animation-timeline: view()) {
-  .experiment > div {
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 760px) {
+    .stage { height: 144svh; }
+    .profile-copy:not(:focus-within) { animation: depart linear both; }
+    .poster video { animation: approach linear both; }
+    .manifesto { animation: arrive linear both; }
+    .stage .poster > :is(video, .profile-copy, .manifesto) {
+      animation-timeline: --intro;
+      animation-range: contain 0% contain 100%;
+    }
+    .profile-copy:focus-within + .manifesto { visibility: hidden; }
+    @keyframes depart {
+      0% { opacity: 1; transform: translateY(0); pointer-events: auto; }
+      58% { opacity: 0; transform: translateY(-65px); pointer-events: auto; }
+      58.01%,100% { opacity: 0; transform: translateY(-65px); pointer-events: none; }
+    }
+    @keyframes arrive {
+      0%,40% { opacity: 0; transform: translateY(60px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes approach { from { transform: scale(1); } to { transform: scale(1.09); } }
+  }
+  .experiment > :is(div, figure) {
     animation: enter-project linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 75%;
   }
   @keyframes enter-project { from { translate: 0 50px; opacity: .3; } }
 }
-.console {
+.replay {
   min-width: 0;
   background: var(--ink);
-  color: var(--paper);
-  border: 3px solid #473559;
-  padding: clamp(24px, 3vw, 50px);
+  border: 2px solid #473559;
   box-shadow: 7px 8px var(--red);
-  font: 15px/1.55 ui-monospace, monospace;
-  min-height: 330px;
+  color: var(--paper);
+  font-size: clamp(14px, 1.12vw, 18px);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.console, .console form { display: flex; flex-direction: column; align-items: start; gap: 24px; justify-content: center; }
-#lab .console small { color: #ff857a; }
-.flow { display: flex; width: 100%; gap: 6px; }
-.flow span { flex: 1; text-align: center; padding: 14px 0; color: #c6c1c7; background: #302e36; font-size: clamp(10px, 1vw, 16px); transition: color .35s, background .35s; }
-.flow .lit { color: var(--ink); background: var(--paper); }
-.console output { animation: resolve-copy .35s var(--settle); }
-.console :is(input, textarea, select) { background: #312e38; border: 1px solid #ffffff70; padding: 8px; max-width: 100%; }
-.console input { width: 60px; }
-.console textarea { width: 100%; height: 130px; }
-.console a { text-decoration: underline; }
-.console form { width: 100%; }
-#lab :focus-visible { outline-color: #c22e24; }
+.replay figcaption { display: flex; align-items: center; padding: 8px 14px; border-bottom: 1px solid #ffffff29; }
+.replay figcaption span { margin-right: auto; color: #ffbd89; font: bold 12px monospace; }
+.replay button { width: 40px; height: 40px; cursor: pointer; font-size: 19px; }
+.replay button:hover { background: #ffffff20; }
+.sequence { display: grid; gap: 21px; padding: clamp(18px, 2.2vw, 38px); }
+.sequence > div {
+  --start: 0%;
+  animation: message 12s infinite both paused;
+  animation-timing-function: linear(0 var(--start), 1 calc(var(--start) + 4%), 1 95%, 0);
+}
+.sequence > :first-child { animation: none; }
+.sequence > :nth-child(2) { --start: 13%; }
+.sequence > :nth-child(3) { --start: 26%; }
+.sequence > :nth-child(4) { --start: 39%; }
+.sequence > :nth-child(5) { --start: 52%; }
+.replay[data-running=true] .sequence > div { animation-play-state: running; }
+.sequence b, .command { color: #ffba85; font-family: ui-monospace, monospace; }
+.request { justify-self: end; max-width: 90%; background: #543763; padding: 11px 16px; border-radius: 16px 16px 2px; }
+.artifact { display: grid; gap: 6px; padding: 16px; border: 1px solid #ffffff35; background: #ffffff09; }
+.artifact span { color: #cac7db; font-size: .92em; }
+.accounts { display: flex; gap: 10px; flex-wrap: wrap; }
+.accounts span { white-space: nowrap; }
+.result { color: #9cefc5; }
+.error { color: #ff837f; }
+@keyframes message {
+  0% { opacity: 0; transform: translateY(9px); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay button { display: none; }
+}
 @media (max-width: 820px) {
   .masthead { height: 64px; }
   .masthead .actions { gap: 10px; font-size: 12px; }
   .masthead .sig { width: 64px; }
-  .stage { height: 155svh; min-height: 1080px; }
   .poster { height: max(760px, 100svh); align-items: flex-start; padding-top: 92px; }
   .profile-copy { width: 100%; }
   h1 { font-size: min(20vw, 112px); margin: 6px 0 18px; }
@@ -520,7 +554,7 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
   .links a:last-child { background: var(--ink); }
   .experiment { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   #lab h2 { font-size: 15vw; margin: 16px 0; }
-  .console { font-size: 13px; padding: 20px; }
+  .sequence { gap: 16px; }
 }
 @media (max-width: 360px) {
   .masthead { gap: 6px; }

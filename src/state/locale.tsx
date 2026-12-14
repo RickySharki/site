@@ -15,15 +15,15 @@ const STORAGE_KEY = "ricky-locale";
 const DOCUMENT_META: Record<Locale, { lang: string; title: string; description: string }> = {
   en: {
     lang: "en",
-    title: "Ricky",
+    title: "Ricky — Full-Stack & Harness Engineer",
     description:
-      "Ricky is a full-stack and harness engineer at Specific AI building 24/7 AI teammates and reproducible container base images.",
+      "Ricky is a Full-Stack & Harness Engineer at Specific AI. Explore cloud agent runtimes, Bring Your Own Agent workflows and CLIs designed for agents.",
   },
   zh: {
     lang: "zh-CN",
-    title: "Ricky",
+    title: "Ricky — 全栈 & Harness Engineer",
     description:
-      "Ricky，Specific AI 全栈与 Harness 工程师，负责 AI 员工核心平台与标准化容器基础镜像交付。",
+      "Ricky，Specific AI 全栈与 Harness Engineer，打造面向海外增长的 AI 员工平台与容器基础镜像，专注云端 Agent 运行时、BYOA 与 CLI 参数契约。",
   },
 };
 
