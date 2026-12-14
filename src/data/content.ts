@@ -16,6 +16,9 @@ export interface DeckSection {
 }
 
 export interface SiteCopy {
+  readonly intro: string;
+  readonly details: string;
+  readonly collapse: string;
   readonly skipToContent: string;
   readonly roleSubtitle: string;
   readonly avatarAlt: string;
@@ -48,6 +51,9 @@ export const SPECIFIC_AI_URL = "https://specific-ai.com";
 
 export const SITE_COPY: Record<Locale, SiteCopy> = {
   en: {
+    intro: "At Specific AI, I build the platform that keeps AI teammates running reliably in production.",
+    details: "Details",
+    collapse: "Hide details",
     skipToContent: "Skip to content",
     roleSubtitle: "Full-stack & Harness Engineer",
     avatarAlt: "Ricky portrait icon",
@@ -141,6 +147,9 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     ],
   },
   zh: {
+    intro: "我在 Specific AI 构建 AI 员工平台，让自主软件在真实环境里长期稳定运行。",
+    details: "工作细节",
+    collapse: "收起细节",
     skipToContent: "跳至正文",
     roleSubtitle: "全栈 & Harness Engineer",
     avatarAlt: "Ricky 头像",

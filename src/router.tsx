@@ -5,13 +5,11 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { HomePage } from "./App";
-import { ViceSky } from "./components/ViceSky";
 import { LocaleProvider } from "./state/locale";
 
 function RootLayout() {
   return (
     <LocaleProvider>
-      <ViceSky />
       <Outlet />
     </LocaleProvider>
   );
