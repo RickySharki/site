@@ -8,7 +8,6 @@ export function Stage() {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const copy = SITE_COPY[locale];
-  const stage = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -24,27 +23,9 @@ export function Stage() {
     return () => reduced.removeEventListener("change", sync);
   }, []);
 
-  useEffect(() => {
-    const host = stage.current!;
-    const update = () => {
-      const bounds = host.getBoundingClientRect();
-      const range = bounds.height - host.firstElementChild!.clientHeight;
-      const progress = range > 0 ? Math.max(0, Math.min(1, -bounds.top / range)) : 0;
-      host.style.setProperty("--progress", String(progress));
-      host.classList.toggle("second", progress > .54);
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, []);
-
   return (
     <>
-      <div className="stage" ref={stage}>
+      <div className="stage">
         <div className="poster">
           <video ref={video} poster={rooftop} muted loop playsInline preload="none" aria-hidden="true"
             onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}>
@@ -53,7 +34,7 @@ export function Stage() {
           <div className="profile-copy">
             <small>◆ &nbsp; FULL-STACK &amp; HARNESS ENGINEER</small>
             <h1>Ricky</h1>
-            <p className="role">{zh ? "为智能体时代造工具。" : "Building for the Agent Era."}</p>
+            <p className="role">{zh ? "把活放心交给 Agent。" : "Building for the Agent Era."}</p>
             <p className="bio" key={locale}>{copy.intro}</p>
             <div className="links">
               <a className="explore" href="#cloud">{copy.work} <span>↘</span></a>
@@ -62,9 +43,9 @@ export function Stage() {
           </div>
           <div className="manifesto" aria-hidden="true">
             <small>02 / 02 &nbsp; ◆ &nbsp; AGENT ERA</small>
-            {zh ? <>让人定目标。<br/>让系统接手。</> : <>HUMAN INTENT.<br/>AGENT ACTION.</>}
+            {zh ? <>划清边界。<br/>放手，验结果。</> : <>HAND IT OFF.<br/>CHECK PROOF.</>}
           </div>
-          <button className="actor" aria-label={zh ? "播放背景短片" : "Play background film"} aria-pressed={playing}
+          <button className="actor" aria-label={zh ? "播放或暂停背景短片" : "Play or pause background film"} aria-pressed={playing}
             onClick={() => {
               const player = video.current!;
               if (player.paused) void player.play().catch(() => setPlaying(false));
@@ -79,94 +60,82 @@ export function Stage() {
   );
 }
 
-const checkpointKey = "ricky-demo-receipt";
+const chapters = ["cloud", "byoa", "cli"] as const;
+type Chapter = typeof chapters[number];
 
-function readCheckpoint() {
-  try {
-    const stored = sessionStorage.getItem(checkpointKey);
-    return stored === "pending" || stored === "verified" ? stored : "ready";
-  } catch {
-    return "ready";
-  }
-}
+function Replay({ chapter, zh }: { chapter: Chapter; zh: boolean }) {
+  const panel = useRef<HTMLElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [cycle, setCycle] = useState(0);
 
-function CloudDemo({ zh }: { zh: boolean }) {
-  const [receipt, setReceipt] = useState(readCheckpoint);
-  const [persistent, setPersistent] = useState(true);
-  const step = receipt === "ready" ? 0 : receipt === "pending" ? 1 : 2;
-  const reports = zh
-    ? ["任务已入队", "网络中断，回执待核对。", "已找到回执 #01，无需重发。"]
-    : ["Task queued", "Disconnected. Receipt not yet checked.", "Receipt #01 found. Duplicate skipped."];
-
-  function run() {
-    const next = receipt === "ready" ? "pending" : receipt === "pending" ? "verified" : "ready";
-    setReceipt(next);
-    try {
-      if (next === "ready") sessionStorage.removeItem(checkpointKey);
-      else sessionStorage.setItem(checkpointKey, next);
-      setPersistent(true);
-    } catch {
-      setPersistent(false);
-    }
-  }
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.intersectionRatio >= .25);
+    }, { threshold: 0.25 });
+    observer.observe(panel.current!);
+    return () => observer.disconnect();
+  }, []);
 
   return (
-    <>
-      <div className="flow">
-        {["QUEUE", "WORKER", "RECEIPT"].map((name, index) => <span key={name} className={index <= step ? "lit" : ""}>{name}</span>)}
+    <figure ref={panel} className="replay" data-running={visible && !paused}>
+      <figcaption>
+        <span>{zh ? "示例数据" : "SAMPLE DATA"} / {chapter.toUpperCase()}</span>
+        <button onClick={() => { setCycle(value => value + 1); setPaused(false); }}
+          aria-label={zh ? "重新播放" : "Replay"}>↻</button>
+        <button onClick={() => setPaused(value => !value)} aria-label={zh ? "暂停回放" : "Pause playback"}
+          aria-pressed={paused}>{paused ? "▶" : "Ⅱ"}</button>
+      </figcaption>
+      <div key={cycle} className="sequence">
+        {chapter === "cloud" && <>
+          <div className="request">{zh ? "每天早上 8 点，把续约提醒发给团队。" : "Send the team a renewal brief every morning at 8."}</div>
+          <div><b>08:00:00</b> {zh ? "已整理 3 个即将到期的账户" : "3 accounts due for renewal"}</div>
+          <div className="artifact"><strong>▤ &nbsp; {zh ? "续约简报" : "Renewal brief"} · #042</strong>
+            <span className="accounts"><span>Orchid 06/12</span><span>Nova 06/13</span><span>Arc 06/15</span></span></div>
+          <div><b>08:00:03</b> {zh ? "连接中断，恢复检查点 #042" : "Offline → restoring checkpoint #042"}</div>
+          <div className="result">✓ {zh ? "核对到原回执，团队只收到一份简报。" : "Receipt matched. One brief delivered."}</div>
+        </>}
+        {chapter === "byoa" && <>
+          <div className="request">{zh ? "把刚才的简报交给我的 Agent，准备跟进。" : "Hand the brief to my agent for follow-up."}</div>
+          <div><b>01 / {zh ? "云端" : "CLOUD"}</b>　{zh ? "共享只读简报" : "Share read-only brief"} #042</div>
+          <div className="artifact"><strong>▤ &nbsp; brief-042.md</strong><span>{zh ? "可读 3 条记录　·　无发送权限" : "3 records readable　·　Send disabled"}</span></div>
+          <div><b>02 / BYOA</b>　{zh ? "接手上下文，按到期时间排序" : "Context loaded. Sorted by due date."}</div>
+          <div className="result">✓ {zh ? "Orchid 最先到期，跟进草稿待你确认。" : "Orchid is up first. Draft ready for your review."}</div>
+        </>}
+        {chapter === "cli" && <>
+          <div className="command">$ brief list --due 7d --limit all</div>
+          <div className="error">× INVALID_LIMIT</div>
+          <div className="artifact"><strong>schema → integer [1, 100]</strong><span>{zh ? "要求正整数，Agent 自动修正参数" : "Integer required. Agent revises the argument."}</span></div>
+          <div className="command">$ brief list --due 7d --limit 3</div>
+          <div className="result">✓ {`{"accounts":["Orchid","Nova","Arc"]}`}</div>
+        </>}
       </div>
-      <output key={step}>{reports[step]}<br/>send_count = {step ? 1 : 0}</output>
-      {step === 1 && persistent && <span>{zh ? "现在可以刷新页面，检查断点是否保留。" : "Try reloading this tab. The checkpoint survives."}</span>}
-      <button onClick={run}>{(zh ? ["执行并模拟断网", "从检查点恢复", "重置"] : ["Run & disconnect", "Resume checkpoint", "Reset"])[step]} ↗</button>
-    </>
+    </figure>
   );
 }
 
 export function Lab() {
   const { locale } = useLocale();
-  const zh = locale === "zh";
-  const [topic, setTopic] = useState("platform");
-  const [limit, setLimit] = useState("0");
-  const [output, setOutput] = useState("");
-  const [ready, setReady] = useState(false);
-  const source = `https://wuse.dev/llms/${topic}.txt`;
-  const prompt = zh ? `请读取 ${source}，根据文中内容向我介绍 Ricky 的工程实践，并提出一个值得追问的技术问题。` : `Read ${source}. Explain Ricky’s engineering work from this source and suggest one technical follow-up question.`;
   const projects = SITE_COPY[locale].projects;
   return (
     <div id="lab">
-      {projects.map(([name, title, description], project) => (
-      <section className="experiment" id={["cloud", "byoa", "cli"][project]} key={project}>
-        <div className="project-copy">
-          <small>◆ &nbsp; 0{project + 1} / 03</small>
-          <h2>{name}</h2>
-          <h3>{title}</h3>
-          <p>{description}</p>
-        </div>
-        <div className="console">
-          <small>● &nbsp; {project === 1 ? "WUSE.DEV / BYOA" : zh ? "本地模拟 · 不发送消息" : "LOCAL SIMULATION · NO MESSAGES SENT"}</small>
-          {project === 0 && <CloudDemo zh={zh} />}
-          {project === 1 && <>
-            <select aria-label={zh ? "资料主题" : "Source topic"} value={topic} onChange={event => { setTopic(event.target.value); setReady(false); }}>
-              {SITE_COPY[locale].decks.map(deck => <option key={deck.id} value={deck.id}>{deck.title}</option>)}
-            </select>
-            <a href={source} target="_blank" rel="noreferrer">{source} ↗</a>
-            <button aria-expanded={ready} onClick={() => setReady(value => !value)}>{ready ? (zh ? "收起任务" : "Hide prompt") : (zh ? "生成任务" : "Build prompt")} ↗</button>
-            {ready && <textarea aria-label={zh ? "任务提示" : "Prompt"} readOnly value={prompt} onFocus={event => event.target.select()} />}
-          </>}
-          {project === 2 && <form onSubmit={event => {
-            event.preventDefault();
-            const valid = /^\d+$/.test(limit) && Number(limit) >= 1 && Number(limit) <= 3;
-            setOutput(JSON.stringify(valid ? {ok: true, tasks: ["draft", "verify", "report"].slice(0, Number(limit))} :
-              {ok: false, error: "INVALID_LIMIT", hint: zh ? "请输入 1 到 3 的整数" : "Use an integer from 1 to 3"}));
-          }}>
-            <label>$ tasks list --limit <input value={limit} inputMode="numeric" maxLength={4} onChange={event => {setLimit(event.target.value); setOutput("");}} /></label>
-            <output>{output || "schema: integer [1, 3]"}</output>
-            <button>{zh ? "运行命令" : "Run command"} ↵</button>
-          </form>}
-        </div>
-        <a className="next" href={["#byoa", "#cli", "#top"][project]}>{project === 2 ? "RICKY ↑" : `${projects[project + 1][0]} ↓`}</a>
-      </section>
-      ))}
+      {chapters.map((chapter, index) => {
+        const [name, title, description] = projects[index];
+        return (
+          <section className="experiment" id={chapter} key={chapter}>
+            <div className="project-copy">
+              <small>◆ &nbsp; 0{index + 1} / 03</small>
+              <h2>{name}</h2>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </div>
+            <Replay chapter={chapter} zh={locale === "zh"} />
+            <a className="next" href={`#${chapters[index + 1] ?? "top"}`}>
+              {projects[index + 1] ? `${projects[index + 1][0]} ↓` : "RICKY ↑"}
+            </a>
+          </section>
+        );
+      })}
     </div>
   );
 }
