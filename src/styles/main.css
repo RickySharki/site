@@ -473,6 +473,23 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
 .cli-actions a, .cli-downloads a { text-decoration: underline; text-underline-offset: 4px; }
 .cli-downloads { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; font-size: 13px; }
 .cli-actions button:hover, .cli-modes button:hover { box-shadow: inset 0 -3px #8462c6; }
+.byoa-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.byoa-controls button { padding: 10px 14px; font-weight: 700; background: var(--paper); color: var(--ink); }
+.byoa-controls button:disabled, .cli-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+.byoa-relay-field { display: flex; align-items: center; gap: 8px; flex: 1 1 210px; min-width: 0; font-size: 13px; }
+.byoa-relay-field input, .byoa-step textarea { width: 100%; min-width: 0; padding: 8px 10px; background: #0006; color: var(--paper); border: 1px solid #fff3; font: 13px/1.45 monospace; }
+.byoa-step { display: grid; gap: 8px; }
+.byoa-error { padding: 10px 12px; background: #4a1525; border-left: 3px solid #ff7a90; color: #ffd9e0; font-size: 13px; }
+.byoa-stream-box { max-height: 260px; overflow: auto; display: grid; gap: 8px; padding: 12px; background: #0006; border: 1px solid #fff2; font: 13px/1.55 monospace; }
+.byoa-ev { margin: 0; }
+.byoa-ev-status { color: #ffbd89; font-size: 12px; }
+.byoa-ev-thinking { color: #b8aed0; font-size: 12px; }
+.byoa-ev-thinking pre { margin-top: 4px; padding: 8px; background: #fff1; color: #c7bedb; }
+.byoa-ev-tool { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 6px 10px; background: #1c243a; color: #9eead5; font-size: 12px; }
+.byoa-ev-tool code { overflow-wrap: anywhere; color: #e2f5ff; }
+.byoa-ev-delta { margin: 0; padding: 8px 10px; background: #0004; color: #e9fff7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.byoa-ev-stderr { margin: 0; padding: 8px 10px; background: #3b1724; color: #ffb3c1; white-space: pre-wrap; overflow-wrap: anywhere; }
+.byoa-ev-done { color: #7ef2b8; font-weight: 700; font-size: 12px; }
 @media (max-width: 450px) { .cli-modes button { padding: 10px 7px; font-size: 13px; } }
 #cli .replay { box-shadow: 7px 8px var(--paper); }
 #lab #cli h2 { font-size: min(7vw, 110px); }

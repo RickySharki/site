@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -9,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func doAuthReq(t *testing.T, method, url, token, body string) *http.Response {
@@ -170,5 +173,138 @@ func TestRelayRateLimitAndProxyIP(t *testing.T) {
 	reqExt.Header.Set("X-Real-IP", "198.51.100.7")
 	if got := rs.clientIP(reqExt); got != "203.0.113.9" {
 		t.Fatalf("expected peer IP 203.0.113.9 for non-loopback peer, got %q", got)
+	}
+}
+
+func TestRelaySSEStreamingAndLastEventIDCatchUp(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	srv := httptest.NewServer(newRelayServer("https://wuse.dev", false, logger))
+	defer srv.Close()
+
+	resp := doAuthReq(t, http.MethodPost, srv.URL+"/api/byoa/sessions", "", "")
+	var created CreateSessionResponse
+	_ = json.NewDecoder(resp.Body).Decode(&created)
+	resp.Body.Close()
+
+	base := srv.URL + "/api/byoa/sessions/" + created.SessionID
+	taskResp := doAuthReq(t, http.MethodPost, base+"/tasks", created.OwnerToken, `{"prompt":"stream test"}`)
+	taskResp.Body.Close()
+
+	claimResp := doAuthReq(t, http.MethodPost, base+"/claim", created.ConnectToken, `{"agent":"claude","hostOs":"darwin","hostArch":"arm64","cliVersion":"0.4.0"}`)
+	var claimed TaskPayload
+	_ = json.NewDecoder(claimResp.Body).Decode(&claimed)
+	claimResp.Body.Close()
+
+	// Open live SSE stream as owner.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sseReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/stream", nil)
+	sseReq.Header.Set("Authorization", "Bearer "+created.OwnerToken)
+	sseResp, err := http.DefaultClient.Do(sseReq)
+	if err != nil {
+		t.Fatalf("open sse: %v", err)
+	}
+	defer sseResp.Body.Close()
+	if sseResp.StatusCode != http.StatusOK || !strings.Contains(sseResp.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("unexpected sse response: %d %s", sseResp.StatusCode, sseResp.Header.Get("Content-Type"))
+	}
+
+	// Push a streaming batch of events while SSE is connected.
+	batchBody, _ := json.Marshal(map[string]any{
+		"taskId":     claimed.TaskID,
+		"claimToken": claimed.ClaimToken,
+		"events": []map[string]string{
+			{"type": "thinking", "content": "analyzing BYOA..."},
+			{"type": "tool", "tool": "search", "content": "wuse search BYOA"},
+			{"type": "delta", "content": "Hello stream!"},
+		},
+	})
+	evResp := doAuthReq(t, http.MethodPost, base+"/events", created.ConnectToken, string(batchBody))
+	evResp.Body.Close()
+	if evResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /events, got %d", evResp.StatusCode)
+	}
+
+	doneBody, _ := json.Marshal(map[string]any{
+		"taskId":     claimed.TaskID,
+		"claimToken": claimed.ClaimToken,
+		"agent":      "claude",
+		"status":     "completed",
+		"exitCode":   0,
+		"output":     "Hello stream!",
+		"durationMs": 120,
+	})
+	doneResp := doAuthReq(t, http.MethodPost, base+"/complete", created.ConnectToken, string(doneBody))
+	doneResp.Body.Close()
+
+	// Read SSE lines until we observe the "done" event.
+	scanner := bufio.NewScanner(sseResp.Body)
+	var seenDelta, seenTool, seenDone bool
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.Contains(line, `"Hello stream!"`) {
+			seenDelta = true
+		}
+		if strings.Contains(line, `"tool":"search"`) {
+			seenTool = true
+		}
+		if strings.HasPrefix(line, "event: done") {
+			seenDone = true
+			break
+		}
+	}
+	if !seenDelta || !seenTool || !seenDone {
+		t.Fatalf("missing expected SSE events: delta=%v tool=%v done=%v", seenDelta, seenTool, seenDone)
+	}
+
+	// Verify Last-Event-ID catch-up skips earlier events and replays only newer ones.
+	catchCtx, catchCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer catchCancel()
+	catchReq, _ := http.NewRequestWithContext(catchCtx, http.MethodGet, base+"/stream", nil)
+	catchReq.Header.Set("Authorization", "Bearer "+created.OwnerToken)
+	catchReq.Header.Set("Last-Event-ID", "5")
+	catchResp, err := http.DefaultClient.Do(catchReq)
+	if err != nil {
+		t.Fatalf("open catchup sse: %v", err)
+	}
+	defer catchResp.Body.Close()
+	catchScan := bufio.NewScanner(catchResp.Body)
+	var replayed []string
+	for catchScan.Scan() {
+		line := catchScan.Text()
+		replayed = append(replayed, line)
+		if strings.HasPrefix(line, "data: ") && strings.Contains(line, `"type":"done"`) {
+			break
+		}
+	}
+	joined := strings.Join(replayed, "\n")
+	if strings.Contains(joined, "id: 1\n") || !strings.Contains(joined, `"type":"done"`) {
+		t.Fatalf("unexpected Last-Event-ID catch-up replay: %s", joined)
+	}
+}
+
+func TestRelayRetentionEvictionAndLaggingSubscriber(t *testing.T) {
+	sess := &sessionRecord{
+		ID:          "sess_test",
+		subscribers: make(map[chan StreamEvent]struct{}),
+	}
+	lagCh := make(chan StreamEvent, 1)
+	sess.subscribers[lagCh] = struct{}{}
+
+	chunk := strings.Repeat("x", 16*1024)
+	for i := 0; i < 30; i++ {
+		sess.appendEventLocked(StreamEvent{Type: "delta", Content: chunk})
+	}
+	sess.appendEventLocked(StreamEvent{Type: "done", Status: "completed", Content: "final"})
+
+	if sess.eventBytes > maxEventBytesPerSess {
+		t.Fatalf("eventBytes exceeded cap: %d > %d", sess.eventBytes, maxEventBytesPerSess)
+	}
+	if len(sess.events) == 0 || sess.events[len(sess.events)-1].Type != "done" {
+		t.Fatalf("expected terminal event retained in sliding window")
+	}
+	// Lagging subscriber with cap 1 must have been evicted and closed.
+	if _, stillPresent := sess.subscribers[lagCh]; stillPresent {
+		t.Fatal("expected lagging subscriber to be evicted")
 	}
 }

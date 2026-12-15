@@ -63,14 +63,16 @@ func resolveRuntime(requested string, detected []DetectedRuntime) (DetectedRunti
 	return DetectedRuntime{}, fmt.Errorf("agent %q not found on PATH (run 'wuse runtime probe')", requested)
 }
 
-// buildAgentArgs constructs non-interactive arguments with an explicit "--"
-// end-of-options boundary so prompts beginning with "-" are never parsed as flags.
+// buildAgentArgs constructs non-interactive streaming arguments with an explicit
+// "--" end-of-options boundary so prompts beginning with "-" are never parsed as flags.
 func buildAgentArgs(runtimeName, prompt string) ([]string, error) {
 	switch runtimeName {
-	case "claude", "gemini", "cursor-agent":
-		return []string{"-p", "--", prompt}, nil
+	case "claude":
+		return []string{"-p", "--verbose", "--output-format", "stream-json", "--include-partial-messages", "--", prompt}, nil
 	case "codex":
-		return []string{"exec", "--", prompt}, nil
+		return []string{"exec", "--json", "--", prompt}, nil
+	case "gemini", "cursor-agent":
+		return []string{"-p", "--", prompt}, nil
 	case "opencode":
 		return []string{"run", "--", prompt}, nil
 	default:
