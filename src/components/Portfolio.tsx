@@ -3,6 +3,7 @@ import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL } from "../data/content";
 import { useLocale } from "../state/locale";
 import rooftop from "../assets/rooftop.webp";
 import film from "../assets/rooftop.mp4";
+import { CliPanel } from "./CliPanel";
 
 export function Stage() {
   const { locale } = useLocale();
@@ -174,7 +175,9 @@ export function Lab() {
                 </a>
               )}
             </div>
-            <Replay chapter={chapter} zh={locale === "zh"} />
+            {chapter === "cli" ? (
+              <CliPanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></CliPanel>
+            ) : <Replay chapter={chapter} zh={locale === "zh"} />}
             <a className="next" href={`#${chapters[index + 1] ?? "top"}`}>
               {projects[index + 1] ? `${projects[index + 1][0]} ↓` : "RICKY ↑"}
             </a>

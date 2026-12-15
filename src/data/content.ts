@@ -58,7 +58,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     projects: [
       ["Cloud Agent", "One opportunity. Three AI teammates.", "I build the cloud workspace and runtime at Specific AI. Owen spots a tender, Lucy finds the buyer, and Rick flags risks before the team commits."],
       ["BYOA", "Prefer your local sandbox? Connect your own agent.", "Bring Your Own Agent keeps your tools and product knowledge close. In this design, a local agent picks up Lucy’s lead, checks your catalog and returns a draft for review."],
-      ["Plug & Play", "Give your agent a complete sales workflow.", "I design a plug-and-play system for agents. Specific CLI exposes the tools, Skills explain how to use them, and the platform manages permissions, contacts, schedules and replies."],
+      ["Plug & Play", "Try wuse-cli with your own agent.", "Search my work from your terminal or your agent. Both use the same local daemon. The workflow tab shows how I apply this idea to sales with Skills, Specific CLI and a platform that manages permissions, schedules and replies."],
     ],
     details: "Inspect",
     collapse: "Collapse",
@@ -156,11 +156,11 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
   },
   zh: {
     intro: "我在 Specific AI 构建云端 AI 员工，也在设计一套即插即用的系统，让你自己的 Agent 学会做外贸。",
-    work: "看三段回放",
+    work: "查看项目",
     projects: [
       ["云端 Agent", "一条商机，三位 AI 队友。", "我在 Specific AI 构建云端工作台和 Agent 运行时。Owen 发现招标项目，Lucy 找到采购负责人，Rick 在签约前标出需要核实的风险。"],
       ["BYOA", "不想离开你的本地 Sandbox？连接你自己的 Agent。", "保留你熟悉的工具和产品资料。我的 BYOA 设计让本地 Agent 接手 Lucy 找到的商机，对照本地产品目录拟好邮件，再把草稿交回工作台。"],
-      ["即插即用", "给 Agent 接上一整套外贸系统。", "我把业务能力做成可以按需接入的系统。Specific CLI 提供工具，Skills 教 Agent 怎么用，平台负责鉴权、客户档案、排程和回信。"],
+      ["即插即用", "用 wuse-cli 了解我。", "在终端查我的项目，或让 Agent 通过 MCP 来查。两者共用一个本地 daemon。切到「业务回放」，看我如何把同样的思路用在外贸系统里，由 Skills 引导操作、Specific CLI 提供工具、平台负责权限、排程和回信。"],
     ],
     details: "展开细节",
     collapse: "收起",

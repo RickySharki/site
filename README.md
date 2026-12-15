@@ -14,6 +14,22 @@ npm ci
 npm run dev
 ```
 
+## wuse-cli
+
+The site serves a standalone Node.js script at `/wuse-cli.mjs`. On macOS or Linux, use the checksum-verified command at `/#cli` or run these commands from the checkout.
+
+```bash
+node public/wuse-cli.mjs search BYOA
+node public/wuse-cli.mjs search CLI --json
+node public/wuse-cli.mjs daemon status
+node public/wuse-cli.mjs mcp-config
+node public/wuse-cli.mjs daemon stop
+```
+
+Search starts a per-user daemon on demand. It fetches `https://wuse.dev/llms-full.txt`, matches literal keywords locally and returns excerpts with a source URL and SHA-256. It caches the public document in memory for five minutes and exits after ten idle minutes. The socket lives under `~/.wuse-cli` with no TCP listener or login service.
+
+`mcp-config` prints an `mcpServers` JSON entry with absolute paths. The stdio server exposes only `search_ricky` with a required string `query`. Your MCP client controls what it shares with its model. To remove the tool, remove the client entry, stop the daemon and delete the downloaded script.
+
 ## Verification and build
 
 ```bash

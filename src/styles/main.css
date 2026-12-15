@@ -460,6 +460,19 @@ h1 { font-size: min(10.6vw, 188px); margin: 10px 0 26px -.055em; text-shadow: 0 
 #byoa { background: #16141b; color: var(--paper); }
 #byoa .replay { border-color: #63506d; background: #211f26; }
 #cli { background: var(--red); }
+.cli-panel { min-width: 0; font-size: clamp(14px, 1.1vw, 17px); line-height: 1.55; }
+.cli-modes, .cli-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cli-panel :is(button, summary) { cursor: pointer; }
+.cli-modes button, .cli-actions button { padding: 10px 14px; font-weight: 700; background: var(--paper); color: var(--ink); }
+.cli-modes button[aria-pressed=true] { background: var(--ink); color: #ffbd89; }
+.cli-terminal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: clamp(16px, 2vw, 32px); background: var(--ink); color: var(--paper); box-shadow: 7px 8px var(--paper); }
+.cli-terminal strong { font: bold 20px monospace; color: #ffbd89; }
+.cli-terminal small { color: #d3cadf; font-size: 13px; }
+.cli-terminal pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 monospace; color: #9eead5; background: #0004; padding: 14px; user-select: all; }
+.cli-actions { gap: 18px; }
+.cli-actions a { text-decoration: underline; text-underline-offset: 4px; }
+.cli-actions button:hover, .cli-modes button:hover { box-shadow: inset 0 -3px #8462c6; }
+@media (max-width: 450px) { .cli-modes button { padding: 10px 7px; font-size: 13px; } }
 #cli .replay { box-shadow: 7px 8px var(--paper); }
 #lab #cli h2 { font-size: min(7vw, 110px); }
 #lab #cli h2:lang(zh-CN) { font-size: min(8.5vw, 130px); letter-spacing: -.05em; }
