@@ -4,6 +4,7 @@ import { useLocale } from "../state/locale";
 import rooftop from "../assets/rooftop.webp";
 import film from "../assets/rooftop.mp4";
 import { CliPanel } from "./CliPanel";
+import { ByoaLivePanel } from "./ByoaLivePanel";
 
 export function Stage() {
   const { locale } = useLocale();
@@ -177,6 +178,8 @@ export function Lab() {
             </div>
             {chapter === "cli" ? (
               <CliPanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></CliPanel>
+            ) : chapter === "byoa" ? (
+              <ByoaLivePanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></ByoaLivePanel>
             ) : <Replay chapter={chapter} zh={locale === "zh"} />}
             <a className="next" href={`#${chapters[index + 1] ?? "top"}`}>
               {projects[index + 1] ? `${projects[index + 1][0]} ↓` : "RICKY ↑"}

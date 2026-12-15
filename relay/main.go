@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,11 +28,35 @@ const (
 	maxPromptChars         = 4000
 	maxOutputBytes         = 64 * 1024
 	maxCompleteBodyBytes   = 256 * 1024 // 4x headroom for JSON escaping of 64 KiB output
-	generalRatePerMin      = 120
-	generalRateBurst       = 20
+	maxEventBatchBodyBytes = 128 * 1024
+	maxEventsPerBatch      = 64
+	maxEventsPerSession    = 2048
+	maxEventBytesPerSess   = 256 * 1024
+	maxSubscribersPerSess  = 8
+	sseKeepaliveInterval   = 15 * time.Second
+	sseWriteDeadline       = 10 * time.Second
+	generalRatePerMin      = 600
+	generalRateBurst       = 60
 	createSessionPerMin    = 10
 	createSessionBurst     = 3
 )
+
+type StreamEvent struct {
+	Seq     int64     `json:"seq"`
+	TaskID  string    `json:"taskId,omitempty"`
+	Type    string    `json:"type"` // status | thinking | delta | tool | stderr | done
+	Content string    `json:"content,omitempty"`
+	Tool    string    `json:"tool,omitempty"`
+	Agent   string    `json:"agent,omitempty"`
+	Status  string    `json:"status,omitempty"`
+	Exit    *int      `json:"exitCode,omitempty"`
+	DurMs   int64     `json:"durationMs,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+func estimateEventBytes(ev StreamEvent) int {
+	return len(ev.Content) + len(ev.Tool) + len(ev.Agent) + len(ev.Status) + len(ev.TaskID) + len(ev.Type) + 128
+}
 
 type sessionRecord struct {
 	ID             string
@@ -49,6 +74,11 @@ type sessionRecord struct {
 	CLIVersion     string
 	Task           *TaskPayload
 	Result         *TaskResult
+
+	nextSeq     int64
+	events      []StreamEvent
+	eventBytes  int
+	subscribers map[chan StreamEvent]struct{}
 }
 
 type SessionView struct {
@@ -60,6 +90,7 @@ type SessionView struct {
 	HostOS     string       `json:"hostOs,omitempty"`
 	HostArch   string       `json:"hostArch,omitempty"`
 	CLIVersion string       `json:"cliVersion,omitempty"`
+	LastSeq    int64        `json:"lastSeq"`
 	Task       *TaskPayload `json:"task,omitempty"`
 	Result     *TaskResult  `json:"result,omitempty"`
 }
@@ -123,7 +154,6 @@ func (rl *rateLimiter) allow(ip string) bool {
 			}
 		}
 		if len(rl.buckets) >= maxTrackedIPs {
-			// Evict oldest single entry to keep memory strictly bounded.
 			var oldestKey string
 			var oldestTime time.Time
 			for k, b := range rl.buckets {
@@ -164,17 +194,32 @@ type relayServer struct {
 	sessions      map[string]*sessionRecord
 	limiter       *rateLimiter
 	createLimiter *rateLimiter
-	corsOrigin    string
+	corsOrigins   map[string]struct{}
+	allowAnyCORS  bool
 	trustProxy    bool
 	logger        *slog.Logger
 }
 
-func newRelayServer(corsOrigin string, trustProxy bool, logger *slog.Logger) *relayServer {
+func newRelayServer(corsOriginCSV string, trustProxy bool, logger *slog.Logger) *relayServer {
+	origins := make(map[string]struct{})
+	allowAny := false
+	for _, part := range strings.Split(corsOriginCSV, ",") {
+		o := strings.TrimSpace(part)
+		if o == "" {
+			continue
+		}
+		if o == "*" {
+			allowAny = true
+			continue
+		}
+		origins[o] = struct{}{}
+	}
 	return &relayServer{
 		sessions:      make(map[string]*sessionRecord),
 		limiter:       newRateLimiter(generalRatePerMin, generalRateBurst),
 		createLimiter: newRateLimiter(createSessionPerMin, createSessionBurst),
-		corsOrigin:    corsOrigin,
+		corsOrigins:   origins,
+		allowAnyCORS:  allowAny,
 		trustProxy:    trustProxy,
 		logger:        logger,
 	}
@@ -204,9 +249,45 @@ func bearerToken(r *http.Request) string {
 	return strings.TrimSpace(strings.TrimPrefix(h, prefix))
 }
 
+// appendEventLocked retains a strictly bounded sliding window of the most recent
+// events across ALL event types (count <= maxEventsPerSession and bytes <= maxEventBytesPerSess).
+// Lagging subscribers whose buffer fills are disconnected so they catch up cleanly via Last-Event-ID.
+func (sess *sessionRecord) appendEventLocked(ev StreamEvent) StreamEvent {
+	sess.nextSeq++
+	ev.Seq = sess.nextSeq
+	if ev.At.IsZero() {
+		ev.At = time.Now().UTC()
+	}
+
+	evSize := estimateEventBytes(ev)
+	for len(sess.events) > 0 && (len(sess.events) >= maxEventsPerSession || sess.eventBytes+evSize > maxEventBytesPerSess) {
+		sess.eventBytes -= estimateEventBytes(sess.events[0])
+		sess.events = sess.events[1:]
+	}
+	if evSize <= maxEventBytesPerSess {
+		sess.events = append(sess.events, ev)
+		sess.eventBytes += evSize
+	}
+
+	for ch := range sess.subscribers {
+		select {
+		case ch <- ev:
+		default:
+			// Disconnect lagging subscriber so it never silently skips a sequence gap.
+			close(ch)
+			delete(sess.subscribers, ch)
+		}
+	}
+	return ev
+}
+
 func (s *relayServer) pruneExpiredLocked(now time.Time) {
 	for id, sess := range s.sessions {
 		if now.After(sess.ExpiresAt) {
+			for ch := range sess.subscribers {
+				close(ch)
+				delete(sess.subscribers, ch)
+			}
 			delete(s.sessions, id)
 			continue
 		}
@@ -214,6 +295,17 @@ func (s *relayServer) pruneExpiredLocked(now time.Time) {
 			sess.Status = "queued"
 			sess.ClaimToken = ""
 			sess.ClaimExpiresAt = time.Time{}
+			taskID := ""
+			if sess.Task != nil {
+				taskID = sess.Task.TaskID
+			}
+			sess.appendEventLocked(StreamEvent{
+				TaskID:  taskID,
+				Type:    "status",
+				Status:  "queued",
+				Content: "claim lease expired; task re-queued",
+				At:      now,
+			})
 		}
 	}
 }
@@ -225,8 +317,6 @@ func (s *relayServer) clientIP(r *http.Request) string {
 	}
 	peerAddr, peerErr := netip.ParseAddr(peerHost)
 
-	// Trust X-Real-IP only when explicitly enabled AND the TCP peer is loopback
-	// (an Nginx reverse proxy on the same host overwriting X-Real-IP).
 	if s.trustProxy && peerErr == nil && peerAddr.IsLoopback() {
 		if raw := strings.TrimSpace(r.Header.Get("X-Real-IP")); raw != "" {
 			if parsed, err := netip.ParseAddr(raw); err == nil {
@@ -248,12 +338,17 @@ func (s *relayServer) writeJSON(w http.ResponseWriter, status int, payload any) 
 }
 
 func (s *relayServer) applyCORS(w http.ResponseWriter, r *http.Request) bool {
-	if s.corsOrigin != "" {
-		w.Header().Set("Access-Control-Allow-Origin", s.corsOrigin)
-		w.Header().Set("Vary", "Origin")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if s.allowAnyCORS {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	} else if origin != "" {
+		if _, ok := s.corsOrigins[origin]; ok {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+		}
 	}
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, Last-Event-ID")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return true
@@ -264,6 +359,12 @@ func (s *relayServer) applyCORS(w http.ResponseWriter, r *http.Request) bool {
 func (s *relayServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.applyCORS(w, r) {
 		return
+	}
+
+	isStream := strings.HasSuffix(r.URL.Path, "/stream") && r.Method == http.MethodGet
+	if !isStream {
+		rc := http.NewResponseController(w)
+		_ = rc.SetWriteDeadline(time.Now().Add(15 * time.Second))
 	}
 
 	if r.URL.Path == "/healthz" && r.Method == http.MethodGet {
@@ -309,12 +410,16 @@ func (s *relayServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
 		s.handleGetSession(w, r, id)
+	case len(parts) == 2 && parts[1] == "stream" && r.Method == http.MethodGet:
+		s.handleStreamSession(w, r, id)
 	case len(parts) == 2 && parts[1] == "tasks" && r.Method == http.MethodPost:
 		s.handleCreateTask(w, r, id)
 	case len(parts) == 2 && parts[1] == "preview" && r.Method == http.MethodGet:
 		s.handlePreviewTask(w, r, id)
 	case len(parts) == 2 && parts[1] == "claim" && r.Method == http.MethodPost:
 		s.handleClaimTask(w, r, id)
+	case len(parts) == 2 && parts[1] == "events" && r.Method == http.MethodPost:
+		s.handleAppendEvents(w, r, id)
 	case len(parts) == 2 && parts[1] == "complete" && r.Method == http.MethodPost:
 		s.handleCompleteTask(w, r, id)
 	default:
@@ -373,7 +478,14 @@ func (s *relayServer) handleCreateSession(w http.ResponseWriter, ip string) {
 		Status:       "waiting",
 		CreatedAt:    now,
 		ExpiresAt:    now.Add(sessionTTL),
+		subscribers:  make(map[chan StreamEvent]struct{}),
 	}
+	sess.appendEventLocked(StreamEvent{
+		Type:    "status",
+		Status:  "waiting",
+		Content: "session ready; waiting for local wuse connect",
+		At:      now,
+	})
 	s.sessions[id] = sess
 	s.logger.Info("session created", "sessionId", id)
 	s.writeJSON(w, http.StatusCreated, CreateSessionResponse{
@@ -419,9 +531,151 @@ func (s *relayServer) handleGetSession(w http.ResponseWriter, r *http.Request, i
 		HostOS:     sess.HostOS,
 		HostArch:   sess.HostArch,
 		CLIVersion: sess.CLIVersion,
+		LastSeq:    sess.nextSeq,
 		Task:       taskView,
 		Result:     sess.Result,
 	})
+}
+
+func parseAfterSeq(r *http.Request) int64 {
+	raw := strings.TrimSpace(r.Header.Get("Last-Event-ID"))
+	if raw == "" {
+		raw = strings.TrimSpace(r.URL.Query().Get("after"))
+	}
+	if raw == "" {
+		return 0
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
+}
+
+func writeSSEEvent(w http.ResponseWriter, rc *http.ResponseController, ev StreamEvent) error {
+	data, err := json.Marshal(ev)
+	if err != nil {
+		return err
+	}
+	_ = rc.SetWriteDeadline(time.Now().Add(sseWriteDeadline))
+	if _, err := fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, ev.Type, data); err != nil {
+		return err
+	}
+	return rc.Flush()
+}
+
+func writeSSEComment(w http.ResponseWriter, rc *http.ResponseController, comment string) error {
+	_ = rc.SetWriteDeadline(time.Now().Add(sseWriteDeadline))
+	if _, err := fmt.Fprintf(w, ": %s\n\n", comment); err != nil {
+		return err
+	}
+	return rc.Flush()
+}
+
+func (s *relayServer) handleStreamSession(w http.ResponseWriter, r *http.Request, id string) {
+	token := bearerToken(r)
+	afterSeq := parseAfterSeq(r)
+	rc := http.NewResponseController(w)
+
+	now := time.Now().UTC()
+	s.mu.Lock()
+	s.pruneExpiredLocked(now)
+	sess, exists := s.sessions[id]
+	if !exists {
+		s.mu.Unlock()
+		s.writeJSON(w, http.StatusNotFound, map[string]string{"error": "session not found or expired"})
+		return
+	}
+	if !constantTimeEqual(token, sess.OwnerToken) {
+		s.mu.Unlock()
+		s.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "owner authorization required"})
+		return
+	}
+	if len(sess.subscribers) >= maxSubscribersPerSess {
+		s.mu.Unlock()
+		s.writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many stream subscribers on this session"})
+		return
+	}
+
+	var gapNotice *StreamEvent
+	if afterSeq > 0 && len(sess.events) > 0 && afterSeq < sess.events[0].Seq-1 {
+		ev := StreamEvent{
+			Seq:     sess.events[0].Seq - 1,
+			Type:    "status",
+			Content: "stream gap: earlier events aged out of the retention window",
+			At:      now,
+		}
+		gapNotice = &ev
+	}
+
+	backlog := make([]StreamEvent, 0, len(sess.events))
+	for _, ev := range sess.events {
+		if ev.Seq > afterSeq {
+			backlog = append(backlog, ev)
+		}
+	}
+	ch := make(chan StreamEvent, 128)
+	sess.subscribers[ch] = struct{}{}
+	s.mu.Unlock()
+
+	defer func() {
+		s.mu.Lock()
+		if current, ok := s.sessions[id]; ok {
+			delete(current.subscribers, ch)
+		}
+		s.mu.Unlock()
+	}()
+
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, no-store")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	if gapNotice != nil {
+		if err := writeSSEEvent(w, rc, *gapNotice); err != nil {
+			return
+		}
+	}
+
+	lastSent := afterSeq
+	for _, ev := range backlog {
+		if err := writeSSEEvent(w, rc, ev); err != nil {
+			return
+		}
+		lastSent = ev.Seq
+	}
+	if len(backlog) == 0 && gapNotice == nil {
+		if err := writeSSEComment(w, rc, "connected"); err != nil {
+			return
+		}
+	}
+
+	ticker := time.NewTicker(sseKeepaliveInterval)
+	defer ticker.Stop()
+
+	ctx := r.Context()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := writeSSEComment(w, rc, "ping"); err != nil {
+				return
+			}
+		case ev, open := <-ch:
+			if !open {
+				return
+			}
+			if ev.Seq <= lastSent {
+				continue
+			}
+			if err := writeSSEEvent(w, rc, ev); err != nil {
+				return
+			}
+			lastSent = ev.Seq
+		}
+	}
 }
 
 func (s *relayServer) handleCreateTask(w http.ResponseWriter, r *http.Request, id string) {
@@ -472,6 +726,13 @@ func (s *relayServer) handleCreateTask(w http.ResponseWriter, r *http.Request, i
 	sess.ClaimToken = ""
 	sess.ClaimExpiresAt = time.Time{}
 	sess.Status = "queued"
+	sess.appendEventLocked(StreamEvent{
+		TaskID:  sess.Task.TaskID,
+		Type:    "status",
+		Status:  "queued",
+		Content: "task queued; waiting for local agent claim",
+		At:      now,
+	})
 	s.writeJSON(w, http.StatusCreated, sess.Task)
 }
 
@@ -530,10 +791,21 @@ func (s *relayServer) handleClaimTask(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 
+	firstConnect := sess.Agent == "" && body.Agent != ""
 	sess.Agent = body.Agent
 	sess.HostOS = body.HostOS
 	sess.HostArch = body.HostArch
 	sess.CLIVersion = body.CLIVersion
+
+	if firstConnect && sess.Status == "waiting" {
+		sess.appendEventLocked(StreamEvent{
+			Type:    "status",
+			Status:  "waiting",
+			Agent:   sess.Agent,
+			Content: fmt.Sprintf("connected local agent %s (%s/%s)", sess.Agent, sess.HostOS, sess.HostArch),
+			At:      now,
+		})
+	}
 
 	if sess.Status != "queued" || sess.Task == nil {
 		s.writeJSON(w, http.StatusAccepted, map[string]string{"status": sess.Status})
@@ -548,6 +820,14 @@ func (s *relayServer) handleClaimTask(w http.ResponseWriter, r *http.Request, id
 	sess.Status = "running"
 	sess.ClaimToken = claimToken
 	sess.ClaimExpiresAt = now.Add(claimLeaseTTL)
+	sess.appendEventLocked(StreamEvent{
+		TaskID:  sess.Task.TaskID,
+		Type:    "status",
+		Status:  "running",
+		Agent:   sess.Agent,
+		Content: fmt.Sprintf("claimed by %s (%s/%s)", sess.Agent, sess.HostOS, sess.HostArch),
+		At:      now,
+	})
 	s.logger.Info("task claimed", "sessionId", id, "taskId", sess.Task.TaskID, "agent", sess.Agent)
 	s.writeJSON(w, http.StatusOK, TaskPayload{
 		TaskID:     sess.Task.TaskID,
@@ -555,6 +835,88 @@ func (s *relayServer) handleClaimTask(w http.ResponseWriter, r *http.Request, id
 		Prompt:     sess.Task.Prompt,
 		CreatedAt:  sess.Task.CreatedAt,
 	})
+}
+
+// Only agent-output event types are accepted from the connector; lifecycle
+// status/done events are emitted exclusively by the relay itself.
+func isValidClientStreamEventType(t string) bool {
+	switch t {
+	case "thinking", "delta", "tool", "stderr":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *relayServer) handleAppendEvents(w http.ResponseWriter, r *http.Request, id string) {
+	token := bearerToken(r)
+	var body struct {
+		TaskID     string `json:"taskId"`
+		ClaimToken string `json:"claimToken"`
+		Events     []struct {
+			Type    string `json:"type"`
+			Content string `json:"content"`
+			Tool    string `json:"tool,omitempty"`
+		} `json:"events"`
+	}
+	if err := decodeJSONBody(r.Body, maxEventBatchBodyBytes, &body); err != nil {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if len(body.Events) == 0 || len(body.Events) > maxEventsPerBatch {
+		s.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "events batch must contain 1–64 items"})
+		return
+	}
+
+	now := time.Now().UTC()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pruneExpiredLocked(now)
+
+	sess, ok := s.sessions[id]
+	if !ok {
+		s.writeJSON(w, http.StatusNotFound, map[string]string{"error": "session not found or expired"})
+		return
+	}
+	if !constantTimeEqual(token, sess.ConnectToken) {
+		s.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "connect authorization required"})
+		return
+	}
+	if sess.Status != "running" || sess.Task == nil || sess.Task.TaskID != body.TaskID || !constantTimeEqual(body.ClaimToken, sess.ClaimToken) {
+		s.writeJSON(w, http.StatusConflict, map[string]string{"error": "task is not actively claimed by this caller"})
+		return
+	}
+
+	sess.ClaimExpiresAt = now.Add(claimLeaseTTL)
+
+	var lastSeq int64
+	for _, item := range body.Events {
+		if !isValidClientStreamEventType(item.Type) {
+			continue
+		}
+		if item.Content == "" && item.Tool == "" {
+			continue
+		}
+		content := item.Content
+		if len(content) > 32*1024 {
+			content = content[:32*1024]
+		}
+		tool := item.Tool
+		if len(tool) > 128 {
+			tool = tool[:128]
+		}
+		ev := sess.appendEventLocked(StreamEvent{
+			TaskID:  body.TaskID,
+			Type:    item.Type,
+			Content: content,
+			Tool:    tool,
+			Agent:   sess.Agent,
+			At:      now,
+		})
+		lastSeq = ev.Seq
+	}
+
+	s.writeJSON(w, http.StatusOK, map[string]any{"lastSeq": lastSeq})
 }
 
 func (s *relayServer) handleCompleteTask(w http.ResponseWriter, r *http.Request, id string) {
@@ -596,7 +958,6 @@ func (s *relayServer) handleCompleteTask(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	// Idempotent completion retry for the same active claim.
 	if (sess.Status == "completed" || sess.Status == "failed") && sess.Result != nil && sess.Result.TaskID == body.TaskID {
 		s.writeJSON(w, http.StatusOK, sess.Result)
 		return
@@ -622,6 +983,17 @@ func (s *relayServer) handleCompleteTask(w http.ResponseWriter, r *http.Request,
 		DurationMs:  body.DurationMs,
 		CompletedAt: now,
 	}
+	exitCode := body.ExitCode
+	sess.appendEventLocked(StreamEvent{
+		TaskID:  body.TaskID,
+		Type:    "done",
+		Status:  body.Status,
+		Agent:   body.Agent,
+		Exit:    &exitCode,
+		DurMs:   body.DurationMs,
+		Content: output,
+		At:      now,
+	})
 	s.logger.Info("task completed", "sessionId", id, "taskId", body.TaskID, "status", body.Status)
 	s.writeJSON(w, http.StatusOK, sess.Result)
 }
@@ -647,7 +1019,7 @@ func main() {
 	}
 	corsOrigin := os.Getenv("WUSE_RELAY_CORS_ORIGIN")
 	if corsOrigin == "" {
-		corsOrigin = "https://wuse.dev"
+		corsOrigin = "https://wuse.dev,http://localhost:5173,http://127.0.0.1:5173"
 	}
 	trustProxy := os.Getenv("WUSE_RELAY_TRUST_PROXY") == "1"
 
@@ -657,8 +1029,8 @@ func main() {
 		Handler:           newRelayServer(corsOrigin, trustProxy, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      15 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		WriteTimeout:      0, // SSE streams are long-lived; non-SSE routes set per-request deadlines.
+		IdleTimeout:       90 * time.Second,
 	}
 
 	logger.Info("wuse-relay listening", "addr", addr, "corsOrigin", corsOrigin, "apiKeyRequired", false)

@@ -193,9 +193,13 @@ func TestConnectLoopDryRunAndExec(t *testing.T) {
 	const testToken = "0123456789abcdef0123456789abcdef"
 	const testClaim = "fedcba9876543210fedcba9876543210"
 
-	var completed completeRequest
-	var previewHits atomic.Int32
-	var claims atomic.Int32
+	var (
+		completed   completeRequest
+		previewHits atomic.Int32
+		claims      atomic.Int32
+		streamMu    sync.Mutex
+		streamed    []streamItem
+	)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+testToken {
@@ -219,6 +223,16 @@ func TestConnectLoopDryRunAndExec(t *testing.T) {
 				ClaimToken: testClaim,
 				Prompt:     "-summarize BYOA",
 			})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/events"):
+			var body struct {
+				Events []streamItem `json:"events"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			streamMu.Lock()
+			streamed = append(streamed, body.Events...)
+			streamMu.Unlock()
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"lastSeq":1}`))
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/complete"):
 			_ = json.NewDecoder(r.Body).Decode(&completed)
 			w.WriteHeader(http.StatusOK)
@@ -273,11 +287,70 @@ func TestConnectLoopDryRunAndExec(t *testing.T) {
 	if completed.TaskID != "task_1" || completed.ClaimToken != testClaim || completed.Status != "completed" || completed.ExitCode != 0 {
 		t.Fatalf("unexpected completion payload: %+v", completed)
 	}
-	if !strings.Contains(completed.Output, "mock-claude-ran:-p -- -summarize BYOA") {
+	if !strings.Contains(completed.Output, "mock-claude-ran:-p --verbose --output-format stream-json --include-partial-messages -- -summarize BYOA") {
 		t.Fatalf("unexpected agent output: %q", completed.Output)
 	}
 	if !strings.Contains(completed.Output, "wuse-byoa-") {
 		t.Fatalf("expected isolated temp workdir, got: %q", completed.Output)
+	}
+	streamMu.Lock()
+	gotStreamed := len(streamed)
+	streamMu.Unlock()
+	if gotStreamed == 0 {
+		t.Fatal("expected live /events stream batches before completion")
+	}
+}
+
+func TestStreamParserAndBatcher(t *testing.T) {
+	// Claude stream_event partial deltas must NOT be duplicated by the subsequent assistant snapshot.
+	cp := newStreamParser("claude")
+	d1 := cp.ParseLine(`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"plan"}}}`)
+	d2 := cp.ParseLine(`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hel"}}}`)
+	d3 := cp.ParseLine(`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"lo"}}}`)
+	snap := cp.ParseLine(`{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"plan"},{"type":"tool_use","name":"Bash","input":{"cmd":"ls"}},{"type":"text","text":"hello"}]}}`)
+	if len(d1) != 1 || d1[0].Type != "thinking" || len(d2) != 1 || len(d3) != 1 {
+		t.Fatalf("unexpected partial delta parse: %+v %+v %+v", d1, d2, d3)
+	}
+	if len(snap) != 1 || snap[0].Type != "tool" || snap[0].Tool != "Bash" {
+		t.Fatalf("expected assistant snapshot to emit only tool_use (deduping partial text/thinking), got: %+v", snap)
+	}
+
+	codexP := newStreamParser("codex")
+	cItems := codexP.ParseLine(`{"type":"item.completed","item":{"type":"agent_message","text":"done from codex"}}`)
+	if len(cItems) != 1 || cItems[0].Type != "delta" || !strings.Contains(cItems[0].Content, "done from codex") {
+		t.Fatalf("unexpected codex parse: %+v", cItems)
+	}
+
+	var mu sync.Mutex
+	var batches [][]streamItem
+	batcher := newStreamBatcher(func(_ context.Context, chunk []streamItem) error {
+		mu.Lock()
+		batches = append(batches, chunk)
+		mu.Unlock()
+		return nil
+	})
+	batcher.Add(streamItem{Type: "delta", Content: "a"})
+	batcher.Add(streamItem{Type: "delta", Content: "b"})
+	batcher.Add(streamItem{Type: "tool", Tool: "search", Content: "BYOA"})
+	batcher.Add(streamItem{Type: "delta", Content: "c"})
+	batcher.Close()
+
+	var merged strings.Builder
+	var toolCount int
+	mu.Lock()
+	for _, b := range batches {
+		for _, it := range b {
+			if it.Type == "delta" {
+				merged.WriteString(it.Content)
+			}
+			if it.Type == "tool" {
+				toolCount++
+			}
+		}
+	}
+	mu.Unlock()
+	if merged.String() != "abc" || toolCount != 1 {
+		t.Fatalf("unexpected batcher output: merged=%q tools=%d", merged.String(), toolCount)
 	}
 }
 

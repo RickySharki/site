@@ -18,12 +18,13 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
 
 const (
-	defaultRelayURL    = "https://relay.wuse.dev"
+	defaultRelayURL    = "https://wuse.dev"
 	connectPollEvery   = 1500 * time.Millisecond
 	connectWaitMax     = 2 * time.Minute
 	taskExecTimeout    = 3 * time.Minute
@@ -259,6 +260,7 @@ func runConnectLoop(ctx context.Context, opts connectOptions) error {
 
 	previewEndpoint := opts.relayURL.JoinPath("api", "byoa", "sessions", opts.sessionID, "preview").String()
 	claimEndpoint := opts.relayURL.JoinPath("api", "byoa", "sessions", opts.sessionID, "claim").String()
+	eventsEndpoint := opts.relayURL.JoinPath("api", "byoa", "sessions", opts.sessionID, "events").String()
 	completeEndpoint := opts.relayURL.JoinPath("api", "byoa", "sessions", opts.sessionID, "complete").String()
 
 	// Never log connectToken or claimToken.
@@ -376,29 +378,144 @@ execute:
 	}
 	cmd.WaitDelay = 3 * time.Second
 
-	var buf limitedBuffer
-	buf.limit = maxTaskOutputBytes
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return fmt.Errorf("open stdout pipe: %w", err)
+	}
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		_ = outR.Close()
+		_ = outW.Close()
+		return fmt.Errorf("open stderr pipe: %w", err)
+	}
+	cmd.Stdout = outW
+	cmd.Stderr = errW
+
+	batcher := newStreamBatcher(func(sendCtx context.Context, items []streamItem) error {
+		return postStreamEvents(sendCtx, client, eventsEndpoint, opts.connectToken, task.TaskID, task.ClaimToken, items)
+	})
+
+	var (
+		outMu     sync.Mutex
+		deltaBuf  limitedBuffer
+		stderrBuf limitedBuffer
+	)
+	deltaBuf.limit = maxTaskOutputBytes
+	stderrBuf.limit = maxTaskOutputBytes
+
+	if err := cmd.Start(); err != nil {
+		_ = outR.Close()
+		_ = outW.Close()
+		_ = errR.Close()
+		_ = errW.Close()
+		batcher.Close()
+		return reportCompletion(ctx, client, completeEndpoint, opts.connectToken, completeRequest{
+			TaskID:     task.TaskID,
+			ClaimToken: task.ClaimToken,
+			Agent:      opts.runtime.Name,
+			Status:     "failed",
+			ExitCode:   1,
+			Output:     err.Error(),
+			DurationMs: time.Since(started).Milliseconds(),
+		})
+	}
+	// Close parent write ends immediately so EOF is observed once the child exits.
+	_ = outW.Close()
+	_ = errW.Close()
+
+	parser := newStreamParser(opts.runtime.Name)
+	var pipeWG sync.WaitGroup
+	pipeWG.Add(2)
+
+	go func() {
+		defer pipeWG.Done()
+		reader := bufio.NewReaderSize(outR, streamInitialBufBytes)
+		for {
+			rawLine, readErr := readStreamLine(reader)
+			if len(rawLine) > 0 {
+				items := parser.ParseLine(string(rawLine))
+				for _, item := range items {
+					batcher.Add(item)
+					if item.Type == "delta" {
+						outMu.Lock()
+						_, _ = deltaBuf.Write([]byte(item.Content))
+						outMu.Unlock()
+					}
+				}
+			}
+			if readErr != nil {
+				if errors.Is(readErr, bufio.ErrTooLong) {
+					batcher.Add(streamItem{Type: "stderr", Content: "[skipped oversized stream line > 8 MiB]\n"})
+					continue
+				}
+				return
+			}
+		}
+	}()
+
+	go func() {
+		defer pipeWG.Done()
+		reader := bufio.NewReaderSize(errR, 64*1024)
+		for {
+			rawLine, readErr := readStreamLine(reader)
+			if len(rawLine) > 0 {
+				line := string(rawLine) + "\n"
+				batcher.Add(streamItem{Type: "stderr", Content: line})
+				outMu.Lock()
+				_, _ = stderrBuf.Write([]byte(line))
+				outMu.Unlock()
+			}
+			if readErr != nil {
+				if errors.Is(readErr, bufio.ErrTooLong) {
+					continue
+				}
+				return
+			}
+		}
+	}()
+
+	// Wait for the agent process first, then kill any surviving process-group
+	// descendants and bound the pipe drain so inherited FDs never hang /complete.
+	waitErr := cmd.Wait()
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	pipesDone := make(chan struct{})
+	go func() {
+		pipeWG.Wait()
+		close(pipesDone)
+	}()
+	select {
+	case <-pipesDone:
+	case <-time.After(500 * time.Millisecond):
+		_ = outR.Close()
+		_ = errR.Close()
+		<-pipesDone
+	}
+	_ = outR.Close()
+	_ = errR.Close()
+	batcher.Close()
 
 	status := "completed"
 	exitCode := 0
 	var output string
-	if err := cmd.Run(); err != nil {
+	if waitErr != nil {
 		status = "failed"
 		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if errors.As(waitErr, &exitErr) {
 			exitCode = exitErr.ExitCode()
 		} else {
 			exitCode = 1
 		}
-		if buf.Len() == 0 {
-			output = err.Error()
+		if deltaBuf.Len() > 0 {
+			output = deltaBuf.String()
+		} else if stderrBuf.Len() > 0 {
+			output = stderrBuf.String()
 		} else {
-			output = buf.String()
+			output = waitErr.Error()
 		}
 	} else {
-		output = buf.String()
+		output = deltaBuf.String()
 	}
 
 	return reportCompletion(ctx, client, completeEndpoint, opts.connectToken, completeRequest{
