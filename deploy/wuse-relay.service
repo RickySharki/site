@@ -11,6 +11,7 @@ After=network.target
 
 [Service]
 Type=simple
+DynamicUser=yes
 ExecStart=/usr/local/bin/wuse-relay
 Environment=WUSE_RELAY_ADDR=127.0.0.1:8787
 Environment=WUSE_RELAY_CORS_ORIGIN=https://wuse.dev

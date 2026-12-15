@@ -60,6 +60,15 @@ const StreamBlockRow = memo(function StreamBlockRow({ block, zh }: { block: Rend
   return <pre className="byoa-ev byoa-ev-delta">{block.text}</pre>;
 });
 
+function defaultPublicRelayOrigin(): string {
+  if (typeof window === "undefined") return "https://wuse.dev";
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1") {
+    return "http://127.0.0.1:8787";
+  }
+  return window.location.origin;
+}
+
 function normalizeRelayOrigin(raw: string): string | null {
   try {
     const u = new URL(raw.trim().replace(/\/+$/, ""));
@@ -124,10 +133,8 @@ function mergeEventsIntoBlocks(prev: RenderBlock[], incoming: StreamEvent[]): Re
 }
 
 export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNode }) {
-  // Default to the concept replay until a public relay is mounted on the site origin;
-  // Live BYOA is one click away and defaults to a local wuse-relay instance.
   const [mode, setMode] = useState<0 | 1>(1);
-  const [relayInput, setRelayInput] = useState("http://127.0.0.1:8787");
+  const [relayInput, setRelayInput] = useState(defaultPublicRelayOrigin);
   const [session, setSession] = useState<SessionCreds | null>(null);
   const [status, setStatus] = useState<string>("idle");
   const [agentName, setAgentName] = useState<string>("");
@@ -286,7 +293,7 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
   async function createSession() {
     const origin = normalizeRelayOrigin(relayInput);
     if (!origin) {
-      setErrorMsg(zh ? "Relay 地址需为 https:// 或本机 http://127.0.0.1" : "Relay must be https:// or localhost http://");
+      setErrorMsg(zh ? "Relay 地址需为 https://（或本机开发地址）" : "Relay must be https:// (or localhost in dev)");
       return;
     }
     setBusy(true);
@@ -301,8 +308,7 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
     try {
       const resp = await fetch(`${origin}/api/byoa/sessions`, { method: "POST" });
       if (!resp.ok) {
-        const errText = await resp.text().catch(() => "");
-        throw new Error(`HTTP ${resp.status}${errText ? ` · ${errText}` : ""}`);
+        throw new Error(`HTTP ${resp.status}`);
       }
       const validated = validateSessionResponse(await resp.json());
       if (!validated) {
@@ -314,8 +320,8 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
       const msg = err instanceof Error ? err.message : String(err);
       setErrorMsg(
         zh
-          ? `无法连接 Relay（${msg}）。请先运行 cd relay && go run . 启动本地中继，或填入已部署的 https:// Relay 地址。`
-          : `Could not reach relay (${msg}). Run "cd relay && go run ." locally or enter a deployed https:// relay origin.`,
+          ? `公网 BYOA Relay 暂不可达（${msg}）。可切到「架构回放」查看完整流程，或在下方切换已部署的 Relay 地址。`
+          : `Public BYOA relay unavailable (${msg}). Switch to Concept replay to inspect the flow, or set another relay endpoint below.`,
       );
     } finally {
       setBusy(false);
@@ -346,7 +352,6 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
         const body = (await resp.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error || `HTTP ${resp.status}`);
       }
-      // Status transitions are owned by the SSE stream so fast claim/done frames are never overwritten.
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -372,11 +377,11 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
   return (
     <div className="cli-panel byoa-live">
       <div className="cli-modes">
-        <button aria-pressed={mode === 1} onClick={() => setMode(1)}>
-          {zh ? "架构回放" : "Concept replay"}
-        </button>
         <button aria-pressed={mode === 0} onClick={() => setMode(0)}>
           {zh ? "实时 BYOA" : "Live BYOA"}
+        </button>
+        <button aria-pressed={mode === 1} onClick={() => setMode(1)}>
+          {zh ? "架构回放" : "Concept replay"}
         </button>
       </div>
 
@@ -403,16 +408,7 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
                   ? "创建 BYOA 会话"
                   : "Create BYOA session"}
             </button>
-            <label className="byoa-relay-field">
-              <span>Relay</span>
-              <input
-                type="url"
-                value={relayInput}
-                onChange={(e) => setRelayInput(e.target.value)}
-                aria-label="BYOA Relay Origin"
-                spellCheck={false}
-              />
-            </label>
+            <small>{zh ? "免 API Key · 15 分钟临时会话 · SSE 实时回显" : "No API key · 15m ephemeral session · Live SSE"}</small>
           </div>
 
           {errorMsg && <div className="byoa-error" role="alert">{errorMsg}</div>}
@@ -422,20 +418,20 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
               <div className="byoa-step">
                 <small>
                   {zh
-                    ? "1. 在本机终端运行（支持 Claude Code / Codex / OpenCode / Gemini，执行前会请求你的确认）："
-                    : "1. Run locally (works with Claude Code / Codex / OpenCode / Gemini; asks before running):"}
+                    ? "1. 在你的终端运行（支持 Claude Code / Codex / OpenCode / Gemini，执行前会请求确认）："
+                    : "1. Run in your terminal (works with Claude Code / Codex / OpenCode / Gemini; asks before running):"}
                 </small>
                 <pre><code>{connectCmd}</code></pre>
                 <div className="cli-actions">
                   <button onClick={copyConnectCmd}>
                     {copied ? (zh ? "已复制" : "Copied") : zh ? "复制连接命令" : "Copy connect command"}
                   </button>
-                  <small>{zh ? "角色分权令牌 · 无 API Key · SSE 断线自动追帧" : "Role-scoped token · No API key · SSE Last-Event-ID catch-up"}</small>
+                  <a href="#cli">{zh ? "还没安装 wuse？去安装 ↓" : "Need wuse? Install below ↓"}</a>
                 </div>
               </div>
 
               <div className="byoa-step">
-                <small>{zh ? "2. 向本地 Agent 派发任务：" : "2. Dispatch a prompt to your local agent:"}</small>
+                <small>{zh ? "2. 向你的本地 Agent 派发任务：" : "2. Dispatch a prompt to your local agent:"}</small>
                 <textarea
                   rows={2}
                   value={prompt}
@@ -466,10 +462,24 @@ export function ByoaLivePanel({ zh, children }: { zh: boolean; children: ReactNo
           ) : (
             <small>
               {zh
-                ? "在本地运行 cd relay && go run .（或部署 deploy/wuse-relay.service）后，点击「创建 BYOA 会话」，即可用 wuse connect 接通你的 Claude Code / Codex 并通过 SSE 实时查看流式输出。"
-                : "Run \"cd relay && go run .\" locally (or deploy deploy/wuse-relay.service), then create a BYOA session to pair your Claude Code / Codex via wuse connect and watch live SSE output."}
+                ? "直接点击「创建 BYOA 会话」，获取一次性配对命令，在本机运行 wuse connect 即可接入你的 Claude Code / Codex 并在此实时查看流式输出。"
+                : "Click Create BYOA session to get an ephemeral pairing command, run wuse connect locally with your Claude Code / Codex, and watch output stream live here."}
             </small>
           )}
+
+          <details>
+            <summary>{zh ? "高级：自定义 Relay 地址" : "Advanced: custom relay endpoint"}</summary>
+            <label className="byoa-relay-field">
+              <span>Relay</span>
+              <input
+                type="url"
+                value={relayInput}
+                onChange={(e) => setRelayInput(e.target.value)}
+                aria-label="BYOA Relay Origin"
+                spellCheck={false}
+              />
+            </label>
+          </details>
         </div>
       )}
     </div>

@@ -1,25 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL } from "../data/content";
 import { useLocale } from "../state/locale";
 import rooftop from "../assets/rooftop.webp";
-import film from "../assets/rooftop.mp4";
-import { CliPanel } from "./CliPanel";
-import { ByoaLivePanel } from "./ByoaLivePanel";
+import rooftopSm from "../assets/rooftop-sm.webp";
+
+const LazyCliPanel = lazy(() =>
+  import("./CliPanel").then((m) => ({ default: m.CliPanel })),
+);
+
+const LazyByoaLivePanel = lazy(() =>
+  import("./ByoaLivePanel").then((m) => ({ default: m.ByoaLivePanel })),
+);
 
 export function Stage() {
   const { locale } = useLocale();
   const zh = locale === "zh";
   const copy = SITE_COPY[locale];
-  const video = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const [motionOn, setMotionOn] = useState(true);
 
   useEffect(() => {
-    const player = video.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => {
-      if (reduced.matches) player.pause();
-      else void player.play().catch(() => setPlaying(false));
-    };
+    const sync = () => setMotionOn(!reduced.matches);
     sync();
     reduced.addEventListener("change", sync);
     return () => reduced.removeEventListener("change", sync);
@@ -29,10 +30,21 @@ export function Stage() {
     <>
       <div className="stage">
         <div className="poster">
-          <video ref={video} poster={rooftop} muted loop playsInline preload="none" aria-hidden="true"
-            onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}>
-            <source src={film} type="video/mp4" />
-          </video>
+          <div className="hero-scene" data-motion={motionOn} aria-hidden="true">
+            <picture>
+              <source media="(max-width: 820px)" srcSet={rooftopSm} type="image/webp" />
+              <img
+                src={rooftop}
+                width={1280}
+                height={720}
+                alt=""
+                fetchPriority="high"
+                decoding="async"
+              />
+            </picture>
+            <div className="hero-sky" />
+            <div className="hero-glow" />
+          </div>
           <div className="profile-copy">
             <small>◆ &nbsp; FULL-STACK &amp; HARNESS ENGINEER</small>
             <h1>Ricky</h1>
@@ -47,13 +59,13 @@ export function Stage() {
             <small>02 / 02 &nbsp; ◆ &nbsp; AGENT ERA</small>
             {zh ? <>划清边界。<br/>放手，验结果。</> : <>HAND IT OFF.<br/>CHECK PROOF.</>}
           </div>
-          <button className="actor" aria-label={zh ? "播放或暂停背景短片" : "Play or pause background film"} aria-pressed={playing}
-            onClick={() => {
-              const player = video.current!;
-              if (player.paused) void player.play().catch(() => setPlaying(false));
-              else player.pause();
-            }}>
-            {playing ? "Ⅱ" : "▶"} &nbsp; {zh ? "短片" : "FILM"}
+          <button
+            className="actor"
+            aria-label={zh ? "开启或暂停夜景微动效" : "Play or pause ambient scene motion"}
+            aria-pressed={motionOn}
+            onClick={() => setMotionOn((v) => !v)}
+          >
+            {motionOn ? "Ⅱ" : "▶"} &nbsp; {zh ? "动效" : "MOTION"}
           </button>
           <span className="scroll-cue" aria-hidden="true">SCROLL ↓</span>
         </div>
@@ -177,9 +189,13 @@ export function Lab() {
               )}
             </div>
             {chapter === "cli" ? (
-              <CliPanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></CliPanel>
+              <Suspense fallback={<div className="cli-panel cli-skeleton" aria-busy="true" />}>
+                <LazyCliPanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></LazyCliPanel>
+              </Suspense>
             ) : chapter === "byoa" ? (
-              <ByoaLivePanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></ByoaLivePanel>
+              <Suspense fallback={<div className="cli-panel cli-skeleton" aria-busy="true" />}>
+                <LazyByoaLivePanel zh={locale === "zh"}><Replay chapter={chapter} zh={locale === "zh"} /></LazyByoaLivePanel>
+              </Suspense>
             ) : <Replay chapter={chapter} zh={locale === "zh"} />}
             <a className="next" href={`#${chapters[index + 1] ?? "top"}`}>
               {projects[index + 1] ? `${projects[index + 1][0]} ↓` : "RICKY ↑"}
