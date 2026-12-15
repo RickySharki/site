@@ -72,7 +72,7 @@ function buildLlmsIndex(): string {
     "",
     "## Core Areas",
     "",
-    "- [wuse-cli](/#cli): Standalone Go binary (no Node.js, no API key) for local keyword search over this site's public profile, with an on-demand local daemon and the read-only search_ricky MCP tool (`/install.sh`, `/cli/checksums.txt`).",
+    "- [wuse-cli & SKILL.md](/SKILL.md): Standalone Go binary (no Node.js, no API key, no MCP config) with local daemon search, local agent runtime probing (`wuse runtime probe`), and outbound BYOA session connector (`wuse connect`).",
     `- [${platform.title}](/llms/platform.txt): ${platform.summary}`,
     `- [${images.title}](/llms/images.txt): ${images.summary}`,
     `- [${tech.title}](/llms/tech.txt): ${tech.summary}`,

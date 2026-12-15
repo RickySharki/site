@@ -1,0 +1,25 @@
+# Reference systemd unit for the optional BYOA relay service (relay/).
+# Build on the host with:
+#   cd relay && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /usr/local/bin/wuse-relay .
+#
+# No API key is required; the relay enforces per-IP token-bucket rate limiting
+# and 15-minute ephemeral sessions.
+
+[Unit]
+Description=wuse-relay BYOA outbound session relay
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/wuse-relay
+Environment=WUSE_RELAY_ADDR=127.0.0.1:8787
+Environment=WUSE_RELAY_CORS_ORIGIN=https://wuse.dev
+Environment=WUSE_RELAY_TRUST_PROXY=1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

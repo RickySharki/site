@@ -15,24 +15,35 @@ npm ci
 npm run dev
 ```
 
-## wuse-cli
+## wuse-cli & BYOA Relay
 
-`wuse-cli` is a standalone, zero-dependency Go binary (no Node.js, no API key required; `deploy/nginx-site.conf` includes a reference `limit_req_zone` rule for operators to enable edge rate limiting on Nginx). `npm run build` cross-compiles static binaries (`CGO_ENABLED=0`) for macOS (`arm64`, `amd64`) and Linux (`amd64`, `arm64`) as content-addressed archives under `/assets/` with stable aliases in `/cli/`, `/cli/checksums.txt` and `/install.sh`.
+`wuse-cli` (`cli/`) is a standalone, zero-dependency Go binary (no Node.js, no API key, no MCP setup required; `deploy/nginx-site.conf` includes a reference `limit_req_zone` rule for operators to enable edge rate limiting on Nginx). `npm run build` cross-compiles static binaries (`CGO_ENABLED=0`) for macOS (`arm64`, `amd64`) and Linux (`amd64`, `arm64`) as content-addressed archives under `/assets/` with stable aliases in `/cli/`, `/cli/checksums.txt`, `/install.sh`, and `/SKILL.md`.
 
 ```bash
 curl -fsSL https://wuse.dev/install.sh | bash
 wuse version
-wuse search BYOA
-wuse search CLI --json
+wuse runtime probe
+wuse search BYOA --json
 wuse daemon status
 wuse daemon logs
-wuse mcp-config
 wuse daemon stop
 ```
 
-Search starts a per-user local daemon on demand via an exclusive `flock` guard. It fetches `https://wuse.dev/llms-full.txt`, matches literal keywords locally and returns excerpts with a source URL and SHA-256. It caches the public document in memory for five minutes and exits after ten idle minutes. State and Unix socket live under `~/.wuse-cli` (`0700`) with no TCP listener or API key authentication.
+Search starts a per-user local daemon on demand via an exclusive `flock` guard on `~/.wuse-cli/v2.sock`. It fetches `https://wuse.dev/llms-full.txt`, matches literal keywords locally and returns excerpts with a source URL and SHA-256. It caches the public document in memory for five minutes and exits after ten idle minutes.
 
-`mcp-config` prints an `mcpServers` JSON entry pointing directly to the `wuse` binary. The stdio server exposes only `search_ricky` with a required string `query`. Your MCP client controls what it shares with its model. To remove the tool, remove the client entry, run `wuse daemon stop` and delete the binary.
+For AI agents (Claude Code, Codex, Cursor, OpenCode), point them directly to `https://wuse.dev/SKILL.md` — no MCP JSON configuration is needed.
+
+### Outbound BYOA Relay (`relay/`)
+
+`relay/` contains a standalone, zero-dependency Go HTTP relay service for real Multica-style outbound BYOA execution (no API key required; protected by per-IP token-bucket rate limiting and 15-minute ephemeral sessions):
+
+```bash
+# Start the relay locally or on a VPS (see deploy/wuse-relay.service)
+cd relay && go run .
+
+# Connect your local agent in the foreground (read-only preview leaves task queued)
+wuse connect <SESSION_ID>.<CONNECT_TOKEN> --relay http://127.0.0.1:8787 --dry-run
+```
 
 ## Verification and build
 
