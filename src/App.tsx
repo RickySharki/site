@@ -64,7 +64,7 @@ export function HomePage() {
           <div className="actions">
             <a href="#cloud">{locale === "zh" ? "云端 Agent" : "Cloud Agent"}</a>
             <a href="#byoa">BYOA</a>
-            <a href="#cli">CLI</a>
+            <a href="#cli">{copy.projects[2][0]}</a>
             <GlassButton
               size="sm"
               tint={0.32}

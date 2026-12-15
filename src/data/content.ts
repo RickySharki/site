@@ -53,12 +53,12 @@ export const SPECIFIC_AI_URL = "https://specific-ai.com";
 
 export const SITE_COPY: Record<Locale, SiteCopy> = {
   en: {
-    intro: "At Specific AI, I build AI teammates for global growth. I design cloud runtimes and CLIs that help agents recover from errors.",
+    intro: "I build AI teammates at Specific AI and design plug-and-play tools that bring the same sales workflows to your own agent.",
     work: "See the work",
     projects: [
-      ["Cloud Agent", "Drop the line. Keep the state.", "I built a PostgreSQL-backed runtime that saves each workspace’s progress. When a connection drops, the agent can check the receipt before sending again."],
-      ["BYOA", "Your agent. The same context.", "I explore Bring Your Own Agent workflows. Here, a personal agent gets read-only access to a brief and drafts a follow-up. You decide whether to send it."],
-      ["CLI", "Errors an agent can act on.", "I design CLI argument contracts and structured errors. The agent reads the allowed range, fixes its command and retrieves the accounts without asking for help."],
+      ["Cloud Agent", "One opportunity. Three AI teammates.", "I build the cloud workspace and runtime at Specific AI. Owen spots a tender, Lucy finds the buyer, and Rick flags risks before the team commits."],
+      ["BYOA", "Prefer your local sandbox? Connect your own agent.", "Bring Your Own Agent keeps your tools and product knowledge close. In this design, a local agent picks up Lucy’s lead, checks your catalog and returns a draft for review."],
+      ["Plug & Play", "Give your agent a complete sales workflow.", "I design a plug-and-play system for agents. Specific CLI exposes the tools, Skills explain how to use them, and the platform manages permissions, contacts, schedules and replies."],
     ],
     details: "Inspect",
     collapse: "Collapse",
@@ -79,7 +79,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     imagesToken: "container base images",
     workEnding: " that power isolated production instances.",
     craftLead:
-      "My work spans PostgreSQL-backed cloud runtimes, Bring Your Own Agent (BYOA) handoffs and CLI contracts with actionable errors. I keep a ",
+      "My work spans cloud runtimes, Bring Your Own Agent (BYOA) handoffs and a plug-and-play system that combines Skills, Specific CLI and shared business services. I keep a ",
     techShelfLink: "tech shelf",
     craftEnding: " for engineering writeups, harness patterns, and technical experiments.",
     contactLead: "Find me on ",
@@ -155,12 +155,12 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     ],
   },
   zh: {
-    intro: "我在 Specific AI 做面向海外增长的 AI 员工，设计能断线续跑的云端运行时和让 Agent 自己纠错的 CLI。",
+    intro: "我在 Specific AI 构建云端 AI 员工，也在设计一套即插即用的系统，让你自己的 Agent 学会做外贸。",
     work: "看三段回放",
     projects: [
-      ["云端 Agent", "断线之后，别再发一遍。", "我用 PostgreSQL 搭建云端运行时，为每个工作区保存检查点。连接中断后，Agent 先核对回执，确认简报已送达就跳过重发。"],
-      ["BYOA", "换个 Agent，上下文别丢。", "我在探索 BYOA，让你自己的 Agent 接手任务。这里它只能读取简报、起草跟进邮件。发不发送，由你决定。"],
-      ["CLI", "让报错给出下一步。", "我为 Agent 设计 CLI 参数契约和结构化报错。参数填错时，Agent 能读出允许的范围，修正命令，自己取回所需记录。"],
+      ["云端 Agent", "一条商机，三位 AI 队友。", "我在 Specific AI 构建云端工作台和 Agent 运行时。Owen 发现招标项目，Lucy 找到采购负责人，Rick 在签约前标出需要核实的风险。"],
+      ["BYOA", "不想离开你的本地 Sandbox？连接你自己的 Agent。", "保留你熟悉的工具和产品资料。我的 BYOA 设计让本地 Agent 接手 Lucy 找到的商机，对照本地产品目录拟好邮件，再把草稿交回工作台。"],
+      ["即插即用", "给 Agent 接上一整套外贸系统。", "我把业务能力做成可以按需接入的系统。Specific CLI 提供工具，Skills 教 Agent 怎么用，平台负责鉴权、客户档案、排程和回信。"],
     ],
     details: "展开细节",
     collapse: "收起",
@@ -180,7 +180,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     imagesToken: "容器基础镜像",
     workEnding: "。",
     craftLead:
-      "我的工作涵盖基于 PostgreSQL 的云端运行时、工作区检查点恢复、BYOA 上下文交接和面向 Agent 的 CLI 参数契约。我也在整理一个 ",
+      "我的工作涵盖云端运行时、BYOA 上下文交接，以及由 Skills、Specific CLI 与业务服务组成的即插即用系统。我也在整理一个 ",
     techShelfLink: "技术货架",
     craftEnding: "，用来沉淀 Harness 工程实践、架构笔记与技术实验。",
     contactLead: "可以在 ",
