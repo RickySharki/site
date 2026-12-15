@@ -131,8 +131,8 @@ main() {
     printf '  %s/wuse search BYOA\n' "$bin_dir"
   else
     printf '\nTry it now:\n'
+    printf '  wuse runtime probe\n'
     printf '  wuse search BYOA\n'
-    printf '  wuse mcp-config\n'
   fi
 }
 

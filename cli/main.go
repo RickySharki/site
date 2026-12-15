@@ -11,30 +11,31 @@ import (
 )
 
 var (
-	version = "0.2.0"
+	version = "0.3.0"
 	commit  = "dev"
 	date    = "unknown"
 )
 
 func helpText() string {
-	return fmt.Sprintf(`wuse %s — standalone local daemon & MCP CLI for wuse.dev
+	return fmt.Sprintf(`wuse %s — standalone local daemon & BYOA CLI for wuse.dev
 
 Core commands:
-  wuse search <query> [--json]      Search Ricky's public profile (auto-starts daemon)
-  wuse version [--json]             Print binary version and build metadata
+  wuse search <query> [--json]                  Search Ricky's public profile (auto-starts daemon)
+  wuse version [--json]                         Print binary version and build metadata
 
 Runtime commands:
-  wuse daemon start [--foreground]  Start the local background daemon
-  wuse daemon status [--json]       Inspect daemon status, PID, uptime and cache
-  wuse daemon stop                  Stop the local daemon cleanly
-  wuse daemon logs [-n 50]          Print recent daemon logs
+  wuse daemon start [--foreground]              Start the local background daemon
+  wuse daemon status [--json]                   Inspect daemon status, PID, cache and detected agents
+  wuse daemon stop                              Stop the local daemon cleanly
+  wuse daemon logs [-n 50]                      Print recent daemon logs
+  wuse runtime probe [--json]                   Detect local agent CLIs (claude, codex, opencode, gemini)
 
-Agent integration:
-  wuse mcp-config                   Print ready-to-paste mcpServers JSON
-  wuse mcp                          Run the read-only MCP stdio server (search_ricky)
+BYOA foreground connector:
+  wuse connect <session.token> [--relay URL]    Claim and run a session task locally (--dry-run, --yes)
 
-Downloads only %s. Queries stay local. No API key required.
-Memory cache: 5 minutes · Idle auto-shutdown: 10 minutes · Zero runtime dependencies.
+Agent skill guide: https://wuse.dev/SKILL.md
+wuse search fetches only %s and keeps queries local (5m cache, 10m idle exit).
+wuse connect runs in the foreground in an isolated temp directory, asks before executing, and uploads output to the chosen relay. No API key required.
 `, version, defaultSourceURL)
 }
 
@@ -55,21 +56,14 @@ func run(args []string) error {
 	switch args[0] {
 	case "version", "-v", "--version":
 		return cmdVersion(args[1:])
-	case "mcp-config":
-		return printMCPConfig()
 	case "search":
 		return cmdSearch(args[1:])
 	case "daemon":
 		return cmdDaemon(args[1:])
-	case "mcp":
-		paths, err := resolveDaemonPaths()
-		if err != nil {
-			return err
-		}
-		if err := ensurePrivateDir(paths.dir); err != nil {
-			return err
-		}
-		return runMCP(paths, os.Stdin, os.Stdout)
+	case "runtime":
+		return cmdRuntime(args[1:])
+	case "connect":
+		return cmdConnect(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q (run 'wuse --help')", args[0])
 	}
@@ -97,6 +91,36 @@ func cmdVersion(args []string) error {
 	}
 	fmt.Printf("wuse %s (commit: %s, built: %s)\n", version, commit, date)
 	fmt.Printf("go: %s, os/arch: %s/%s\n", runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	return nil
+}
+
+func cmdRuntime(args []string) error {
+	if len(args) == 0 || args[0] != "probe" {
+		return errors.New("usage: wuse runtime probe [--json]")
+	}
+	asJSON := false
+	for _, a := range args[1:] {
+		if a == "--json" {
+			asJSON = true
+		}
+	}
+	detected := probeRuntimes()
+	if asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(map[string]any{
+			"runtimes": detected,
+			"count":    len(detected),
+		})
+	}
+	if len(detected) == 0 {
+		fmt.Println("No supported local agent CLIs detected on PATH (checked: claude, codex, opencode, gemini, cursor-agent).")
+		return nil
+	}
+	fmt.Printf("Detected %d local agent runtime(s):\n", len(detected))
+	for _, rt := range detected {
+		fmt.Printf("  %-14s %s\n", rt.Name, rt.Path)
+	}
 	return nil
 }
 

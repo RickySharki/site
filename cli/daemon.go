@@ -43,16 +43,17 @@ type ipcRequest struct {
 }
 
 type daemonStatus struct {
-	Status     string `json:"status"`
-	Version    string `json:"version,omitempty"`
-	Commit     string `json:"commit,omitempty"`
-	PID        int    `json:"pid,omitempty"`
-	Searches   int64  `json:"searches,omitempty"`
-	UptimeSec  int64  `json:"uptime,omitempty"`
-	Cached     bool   `json:"cached,omitempty"`
-	FetchedAt  string `json:"fetchedAt,omitempty"`
-	SocketPath string `json:"socketPath,omitempty"`
-	LogPath    string `json:"logPath,omitempty"`
+	Status     string   `json:"status"`
+	Version    string   `json:"version,omitempty"`
+	Commit     string   `json:"commit,omitempty"`
+	PID        int      `json:"pid,omitempty"`
+	Searches   int64    `json:"searches,omitempty"`
+	UptimeSec  int64    `json:"uptime,omitempty"`
+	Cached     bool     `json:"cached,omitempty"`
+	FetchedAt  string   `json:"fetchedAt,omitempty"`
+	Runtimes   []string `json:"runtimes,omitempty"`
+	SocketPath string   `json:"socketPath,omitempty"`
+	LogPath    string   `json:"logPath,omitempty"`
 }
 
 type ipcResponse struct {
@@ -240,6 +241,7 @@ func handleIPCConn(
 				UptimeSec:  int64(time.Since(startedAt).Seconds()),
 				Cached:     cached,
 				FetchedAt:  fetchedAt,
+				Runtimes:   runtimeNames(probeRuntimes()),
 				SocketPath: paths.socket,
 				LogPath:    paths.log,
 			},

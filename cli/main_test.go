@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -63,7 +62,6 @@ func TestProfileSearchAndCache(t *testing.T) {
 
 	store := newProfileStore()
 
-	// Concurrent first fetch should coalesce via inflight singleflight.
 	var wg sync.WaitGroup
 	for i := 0; i < 6; i++ {
 		wg.Add(1)
@@ -85,7 +83,6 @@ func TestProfileSearchAndCache(t *testing.T) {
 		t.Fatalf("expected 1 upstream fetch, got %d", got)
 	}
 
-	// Second search should hit cache.
 	res, err := store.search(context.Background(), "wuse-cli")
 	if err != nil {
 		t.Fatalf("cached search failed: %v", err)
@@ -98,7 +95,7 @@ func TestProfileSearchAndCache(t *testing.T) {
 	}
 }
 
-func TestValidateQuery(t *testing.T) {
+func TestValidateQueryAndRelayURL(t *testing.T) {
 	if _, err := validateQuery("   "); err == nil {
 		t.Fatal("expected error for blank query")
 	}
@@ -108,9 +105,27 @@ func TestValidateQuery(t *testing.T) {
 	if q, err := validateQuery("  BYOA "); err != nil || q != "BYOA" {
 		t.Fatalf("unexpected validateQuery result: %q, %v", q, err)
 	}
+
+	if _, err := validateRelayURL("https://relay.wuse.dev/"); err != nil {
+		t.Fatalf("expected https relay URL to pass: %v", err)
+	}
+	if _, err := validateRelayURL("http://127.0.0.1:8787"); err != nil {
+		t.Fatalf("expected localhost http relay URL to pass: %v", err)
+	}
+	for _, bad := range []string{
+		"http://example.com",
+		"https://user:pass@relay.wuse.dev",
+		"https://relay.wuse.dev?foo=bar",
+		"https://relay.wuse.dev#frag",
+		"https://relay.wuse.dev/extra",
+	} {
+		if _, err := validateRelayURL(bad); err == nil {
+			t.Fatalf("expected relay URL %q to be rejected", bad)
+		}
+	}
 }
 
-func TestDaemonAndMCPIntegration(t *testing.T) {
+func TestDaemonLifecycleAndLogs(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(sampleProfile))
 	}))
@@ -133,7 +148,6 @@ func TestDaemonAndMCPIntegration(t *testing.T) {
 		done <- runDaemonForeground(paths)
 	}()
 
-	// Wait until socket responds.
 	var statusResp ipcResponse
 	var err error
 	for i := 0; i < 40; i++ {
@@ -150,50 +164,11 @@ func TestDaemonAndMCPIntegration(t *testing.T) {
 		t.Fatalf("unexpected status: %+v", statusResp)
 	}
 
-	// Test MCP stdio protocol against running daemon, including error codes and ID validation.
-	mcpInput := strings.Join([]string{
-		`{not json`,
-		`[1,2,3]`,
-		`{"jsonrpc":"2.0","id":true,"method":"ping"}`,
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"ping"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_ricky","arguments":{"query":"BYOA"}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"search_ricky","arguments":{"query":""}}}`,
-	}, "\n") + "\n"
-
-	var mcpOut bytes.Buffer
-	if err := runMCP(paths, strings.NewReader(mcpInput), &mcpOut); err != nil {
-		t.Fatalf("runMCP failed: %v", err)
+	searchResp, err := sendIPC(paths, ipcRequest{Action: "search", Query: "BYOA"})
+	if err != nil || searchResp.Search == nil || len(searchResp.Search.Matches) != 1 {
+		t.Fatalf("unexpected search response: %+v, %v", searchResp, err)
 	}
 
-	lines := strings.Split(strings.TrimSpace(mcpOut.String()), "\n")
-	if len(lines) != 8 {
-		t.Fatalf("expected 8 JSON-RPC responses, got %d: %s", len(lines), mcpOut.String())
-	}
-	if !strings.Contains(lines[0], `-32700`) {
-		t.Fatalf("expected -32700 for malformed JSON: %s", lines[0])
-	}
-	if !strings.Contains(lines[1], `-32600`) {
-		t.Fatalf("expected -32600 for non-object JSON: %s", lines[1])
-	}
-	if !strings.Contains(lines[2], `-32600`) || !strings.Contains(lines[2], `"id":null`) {
-		t.Fatalf("expected -32600 with null id for boolean id: %s", lines[2])
-	}
-	if !strings.Contains(lines[3], `"protocolVersion":"2025-06-18"`) {
-		t.Fatalf("bad initialize response: %s", lines[3])
-	}
-	if !strings.Contains(lines[5], `"search_ricky"`) {
-		t.Fatalf("bad tools/list response: %s", lines[5])
-	}
-	if !strings.Contains(lines[6], `Bring Your Own Agent`) {
-		t.Fatalf("bad tools/call response: %s", lines[6])
-	}
-	if !strings.Contains(lines[7], `-32602`) {
-		t.Fatalf("expected -32602 for empty query: %s", lines[7])
-	}
-
-	// Stop daemon cleanly.
 	stopResp, err := sendIPC(paths, ipcRequest{Action: "stop"})
 	if err != nil || stopResp.Status == nil || stopResp.Status.Status != "stopped" {
 		t.Fatalf("stop failed: %+v, %v", stopResp, err)
@@ -208,10 +183,101 @@ func TestDaemonAndMCPIntegration(t *testing.T) {
 		t.Fatal("daemon did not exit after stop")
 	}
 
-	// Verify logs were written.
 	logLines, err := readTailLines(paths.log, 10)
 	if err != nil || len(logLines) == 0 {
 		t.Fatalf("expected daemon logs, got %v, %v", logLines, err)
+	}
+}
+
+func TestConnectLoopDryRunAndExec(t *testing.T) {
+	const testToken = "0123456789abcdef0123456789abcdef"
+	const testClaim = "fedcba9876543210fedcba9876543210"
+
+	var completed completeRequest
+	var previewHits atomic.Int32
+	var claims atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/preview"):
+			previewHits.Add(1)
+			_ = json.NewEncoder(w).Encode(claimedTask{
+				TaskID: "task_1",
+				Prompt: "-summarize BYOA",
+			})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/claim"):
+			if claims.Add(1) == 1 {
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(claimedTask{
+				TaskID:     "task_1",
+				ClaimToken: testClaim,
+				Prompt:     "-summarize BYOA",
+			})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/complete"):
+			_ = json.NewDecoder(r.Body).Decode(&completed)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	relayURL, err := validateRelayURL(srv.URL)
+	if err != nil {
+		t.Fatalf("validateRelayURL: %v", err)
+	}
+
+	dir := newShortTempDir(t)
+	fakeClaude := filepath.Join(dir, "claude")
+	script := "#!/bin/sh\necho \"mock-claude-ran:$*|cwd=$(pwd)\"\n"
+	if err := os.WriteFile(fakeClaude, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake claude: %v", err)
+	}
+
+	rt := DetectedRuntime{Name: "claude", Binary: "claude", Path: fakeClaude, Ready: true}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// 1. --dry-run must use read-only /preview and never claim or complete the task.
+	if err := runConnectLoop(ctx, connectOptions{
+		relayURL:     relayURL,
+		sessionID:    "sess_123456",
+		connectToken: testToken,
+		runtime:      rt,
+		dryRun:       true,
+	}); err != nil {
+		t.Fatalf("dry-run failed: %v", err)
+	}
+	if previewHits.Load() != 1 || claims.Load() != 0 || completed.TaskID != "" {
+		t.Fatalf("dry-run mutated task state: previews=%d claims=%d completed=%+v",
+			previewHits.Load(), claims.Load(), completed)
+	}
+
+	// 2. Real execution with explicit approval runs in an isolated temp dir with "--" boundary.
+	if err := runConnectLoop(ctx, connectOptions{
+		relayURL:     relayURL,
+		sessionID:    "sess_123456",
+		connectToken: testToken,
+		runtime:      rt,
+		autoApprove:  true,
+	}); err != nil {
+		t.Fatalf("runConnectLoop failed: %v", err)
+	}
+	if completed.TaskID != "task_1" || completed.ClaimToken != testClaim || completed.Status != "completed" || completed.ExitCode != 0 {
+		t.Fatalf("unexpected completion payload: %+v", completed)
+	}
+	if !strings.Contains(completed.Output, "mock-claude-ran:-p -- -summarize BYOA") {
+		t.Fatalf("unexpected agent output: %q", completed.Output)
+	}
+	if !strings.Contains(completed.Output, "wuse-byoa-") {
+		t.Fatalf("expected isolated temp workdir, got: %q", completed.Output)
 	}
 }
 
@@ -227,7 +293,6 @@ func TestCompiledBinaryConcurrentDaemonStart(t *testing.T) {
 	wuseHome := filepath.Join(dir, "home")
 	env := append(os.Environ(), "WUSE_HOME="+wuseHome)
 
-	// Run 8 concurrent `wuse daemon start` commands; all must observe the exact same PID.
 	const workers = 8
 	pids := make([]int, workers)
 	var wg sync.WaitGroup
@@ -266,23 +331,21 @@ func TestCompiledBinaryConcurrentDaemonStart(t *testing.T) {
 		}
 	}
 
-	// Cleanup daemon via `wuse daemon stop`.
 	stopCmd := exec.Command(bin, "daemon", "stop")
 	stopCmd.Env = env
 	if out, err := stopCmd.CombinedOutput(); err != nil {
 		t.Fatalf("daemon stop failed: %v\n%s", err, out)
 	}
 
-	// Check version --json and mcp-config.
 	verCmd := exec.Command(bin, "version", "--json")
 	verOut, err := verCmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(verOut), `"version"`) {
 		t.Fatalf("version --json failed: %v\n%s", err, verOut)
 	}
 
-	cfgCmd := exec.Command(bin, "mcp-config")
-	cfgOut, err := cfgCmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(cfgOut), `"mcpServers"`) || !strings.Contains(string(cfgOut), bin) {
-		t.Fatalf("mcp-config failed: %v\n%s", err, cfgOut)
+	probeCmd := exec.Command(bin, "runtime", "probe", "--json")
+	probeOut, err := probeCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(probeOut), `"runtimes"`) {
+		t.Fatalf("runtime probe --json failed: %v\n%s", err, probeOut)
 	}
 }

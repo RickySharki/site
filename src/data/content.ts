@@ -160,7 +160,7 @@ export const SITE_COPY: Record<Locale, SiteCopy> = {
     projects: [
       ["云端 Agent", "一条商机，三位 AI 队友。", "我在 Specific AI 构建云端工作台和 Agent 运行时。Owen 发现招标项目，Lucy 找到采购负责人，Rick 在签约前标出需要核实的风险。"],
       ["BYOA", "不想离开你的本地 Sandbox？连接你自己的 Agent。", "保留你熟悉的工具和产品资料。我的 BYOA 设计让本地 Agent 接手 Lucy 找到的商机，对照本地产品目录拟好邮件，再把草稿交回工作台。"],
-      ["即插即用", "用 wuse-cli 了解我。", "在终端查我的项目，或让 Agent 通过 MCP 来查。两者共用一个本地 daemon。切到「业务回放」，看我如何把同样的思路用在外贸系统里，由 Skills 引导操作、Specific CLI 提供工具、平台负责权限、排程和回信。"],
+      ["即插即用", "用 wuse-cli 了解我。", "在终端查我的项目，或让 Agent 读取 SKILL.md 直接调用 CLI 来查。两者共用一个本地 daemon。切到「业务回放」，看我如何把同样的思路用在外贸系统里，由 Skills 引导操作、Specific CLI 提供工具、平台负责权限、排程和回信。"],
     ],
     details: "展开细节",
     collapse: "收起",
