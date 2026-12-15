@@ -6,6 +6,7 @@ Personal website built with React 19, TanStack Router, Liquid Glass UI (`@ui-sdk
 
 - Node.js `>=22.12.0`
 - npm
+- Go `>=1.24` (for cross-compiling `wuse-cli` static binaries)
 
 ## Development
 
@@ -16,19 +17,22 @@ npm run dev
 
 ## wuse-cli
 
-The site serves a standalone Node.js script at `/wuse-cli.mjs`. On macOS or Linux, use the checksum-verified command at `/#cli` or run these commands from the checkout.
+`wuse-cli` is a standalone, zero-dependency Go binary (no Node.js, no API key required; `deploy/nginx-site.conf` includes a reference `limit_req_zone` rule for operators to enable edge rate limiting on Nginx). `npm run build` cross-compiles static binaries (`CGO_ENABLED=0`) for macOS (`arm64`, `amd64`) and Linux (`amd64`, `arm64`) as content-addressed archives under `/assets/` with stable aliases in `/cli/`, `/cli/checksums.txt` and `/install.sh`.
 
 ```bash
-node public/wuse-cli.mjs search BYOA
-node public/wuse-cli.mjs search CLI --json
-node public/wuse-cli.mjs daemon status
-node public/wuse-cli.mjs mcp-config
-node public/wuse-cli.mjs daemon stop
+curl -fsSL https://wuse.dev/install.sh | bash
+wuse version
+wuse search BYOA
+wuse search CLI --json
+wuse daemon status
+wuse daemon logs
+wuse mcp-config
+wuse daemon stop
 ```
 
-Search starts a per-user daemon on demand. It fetches `https://wuse.dev/llms-full.txt`, matches literal keywords locally and returns excerpts with a source URL and SHA-256. It caches the public document in memory for five minutes and exits after ten idle minutes. The socket lives under `~/.wuse-cli` with no TCP listener or login service.
+Search starts a per-user local daemon on demand via an exclusive `flock` guard. It fetches `https://wuse.dev/llms-full.txt`, matches literal keywords locally and returns excerpts with a source URL and SHA-256. It caches the public document in memory for five minutes and exits after ten idle minutes. State and Unix socket live under `~/.wuse-cli` (`0700`) with no TCP listener or API key authentication.
 
-`mcp-config` prints an `mcpServers` JSON entry with absolute paths. The stdio server exposes only `search_ricky` with a required string `query`. Your MCP client controls what it shares with its model. To remove the tool, remove the client entry, stop the daemon and delete the downloaded script.
+`mcp-config` prints an `mcpServers` JSON entry pointing directly to the `wuse` binary. The stdio server exposes only `search_ricky` with a required string `query`. Your MCP client controls what it shares with its model. To remove the tool, remove the client entry, run `wuse daemon stop` and delete the binary.
 
 ## Verification and build
 

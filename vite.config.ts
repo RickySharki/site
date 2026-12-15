@@ -1,5 +1,4 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -76,9 +75,6 @@ function llmsTxtPlugin(): Plugin {
 }
 
 export default defineConfig({
-  define: {
-    "import.meta.env.WUSE_SHA256": JSON.stringify(createHash("sha256").update(readFileSync("public/wuse-cli.mjs")).digest("hex")),
-  },
   plugins: [react(), tailwindcss(), llmsTxtPlugin(), browserLicenses()],
   resolve: {
     alias: {
