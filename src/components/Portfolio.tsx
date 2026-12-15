@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GITHUB_URL, SITE_COPY } from "../data/content";
+import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL } from "../data/content";
 import { useLocale } from "../state/locale";
 import rooftop from "../assets/rooftop.webp";
 import film from "../assets/rooftop.mp4";
@@ -63,6 +63,64 @@ export function Stage() {
 const chapters = ["cloud", "byoa", "cli"] as const;
 type Chapter = typeof chapters[number];
 
+const glyphs = {
+  tender: "M3 1h7v2H5v10h6V6H9V3h2v1h2v11H3zM6 7h4v1H6zm0 3h4v1H6z",
+  sales: "M1 3h14v10H1zm2 2v1h2v2h2v2h2V8h2V6h2V5h-2v1H9v2H7V6H5V5z",
+  risk: "M7 1h2v1h3v1h2v7h-2v2h-2v2H9v1H7v-1H6v-2H4v-2H2V3h2V2h3zm0 4v5h2V5zm0 6v2h2v-2z",
+  local: "M1 2h14v10H9v1h3v2H4v-2h3v-1H1zm2 2v6h10V4zM5 5h2v1h2v2H7v1H5V8h2V6H5z",
+  plug: "M4 1h2v4h4V1h2v4h2v2h-1v3h-2v2H9v3H7v-3H5v-2H3V7H2V5h2z",
+};
+
+function Pixel({ icon }: { icon: keyof typeof glyphs }) {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
+    <path d={glyphs[icon]} fillRule="evenodd" />
+  </svg>;
+}
+
+type Step = readonly [keyof typeof glyphs, string, string, string];
+
+function Workspace({ chapter, zh }: { chapter: Chapter; zh: boolean }) {
+  const steps: Record<Chapter, Step[]> = {
+    cloud: [
+      ["tender", "Owen", zh ? "招投标" : "Bidding", zh ? "发现德国采购公告，提取 500 台水泵的交付要求。" : "Found a German tender for 500 pumps and extracted delivery terms."],
+      ["sales", "Lucy", zh ? "销售" : "Sales", zh ? "匹配采购方 Orchid，找到负责采购的联系人。" : "Matched Orchid to the tender and identified its purchasing lead."],
+      ["risk", "Rick", zh ? "风控" : "Risk", zh ? "比对登记信息，标出需要核实的收货地址。" : "Flagged a delivery address that differs from the registered office."],
+    ],
+    byoa: [
+      ["sales", "Lucy", zh ? "云端分派" : "Cloud handoff", zh ? "把商机 #042 分给本地 Agent，授予只读权限。" : "Assigned lead #042 to the local agent with read-only access."],
+      ["local", "Codex", zh ? "本地执行" : "Local sandbox", zh ? "查阅本地产品目录，选出符合交付要求的泵型。" : "Checked the local catalog and selected a model that meets the terms."],
+      ["tender", zh ? "工作台" : "Workspace", zh ? "等待审核" : "In review", zh ? "收到报价草稿，附上收货地址确认请求。" : "Received a quote draft asking the buyer to confirm the address."],
+    ],
+    cli: [
+      ["plug", "Skills + CLI", zh ? "接入" : "Connect", zh ? "登录授权，按任务发现查客户、存草稿和排程工具。" : "Sign in and discover tools for contacts, drafts and scheduling."],
+      ["sales", zh ? "业务平台" : "Platform", "09:00", zh ? "按已确认的收件人、内容和时间发送，回执写入客户档案。" : "Send the approved quote on schedule and file the receipt with Orchid."],
+      ["local", "Agent", "09:42", zh ? "收到买家回复，唤醒负责的 Agent，回到原会话跟进。" : "Route the buyer’s reply back to the assigned agent in the original thread."],
+    ],
+  };
+  const result = {
+    cloud: zh ? "商机简报已生成" : "Opportunity brief ready",
+    byoa: zh ? "报价草稿待确认 · 未发送" : "Quote awaits approval · Unsent",
+    cli: zh ? "新待办 · 确认样品交期" : "Next task · Confirm sample lead time",
+  };
+  return (
+    <div className="sequence">
+      <div className="workspace-title">
+        <small>{chapter === "cli" ? "SPECIFIC CLI" : "SPECIFIC AI"}　/　#042</small>
+        <strong>{zh ? "德国 · 工业水泵采购" : "Germany · Industrial pumps"}</strong>
+        {chapter === "byoa" && <span>{zh ? "云端 → 本地 Sandbox → 审核" : "Cloud → Local Sandbox → Review"}</span>}
+        {chapter === "cloud" && <span>{zh ? "德国　/　欧盟　/　500 台" : "DE　/　EU　/　500 UNITS"}</span>}
+      </div>
+      {steps[chapter].map(([icon, name, role, detail]) => (
+        <div className="assignment" key={name}>
+          <Pixel icon={icon} />
+          <div><strong>{name}</strong><span>{role}</span><div>{detail}</div></div>
+        </div>
+      ))}
+      <div className="result">✓　{result[chapter]}</div>
+    </div>
+  );
+}
+
 function Replay({ chapter, zh }: { chapter: Chapter; zh: boolean }) {
   const panel = useRef<HTMLElement>(null);
   const [paused, setPaused] = useState(false);
@@ -80,36 +138,14 @@ function Replay({ chapter, zh }: { chapter: Chapter; zh: boolean }) {
   return (
     <figure ref={panel} className="replay" data-running={visible && !paused}>
       <figcaption>
-        <span>{zh ? "示例数据" : "SAMPLE DATA"} / {chapter.toUpperCase()}</span>
+        <span>{chapter === "cloud" ? (zh ? "示例数据 / 云端" : "SAMPLE DATA / CLOUD") :
+          `${zh ? "设计示例" : "CONCEPT"} / ${chapter === "byoa" ? "BYOA" : zh ? "系统" : "SYSTEM"}`}</span>
         <button onClick={() => { setCycle(value => value + 1); setPaused(false); }}
           aria-label={zh ? "重新播放" : "Replay"}>↻</button>
         <button onClick={() => setPaused(value => !value)} aria-label={zh ? "暂停回放" : "Pause playback"}
           aria-pressed={paused}>{paused ? "▶" : "Ⅱ"}</button>
       </figcaption>
-      <div key={cycle} className="sequence">
-        {chapter === "cloud" && <>
-          <div className="request">{zh ? "每天早上 8 点，把续约提醒发给团队。" : "Send the team a renewal brief every morning at 8."}</div>
-          <div><b>08:00:00</b> {zh ? "已整理 3 个即将到期的账户" : "3 accounts due for renewal"}</div>
-          <div className="artifact"><strong>▤ &nbsp; {zh ? "续约简报" : "Renewal brief"} · #042</strong>
-            <span className="accounts"><span>Orchid 06/12</span><span>Nova 06/13</span><span>Arc 06/15</span></span></div>
-          <div><b>08:00:03</b> {zh ? "连接中断，恢复检查点 #042" : "Offline → restoring checkpoint #042"}</div>
-          <div className="result">✓ {zh ? "核对到原回执，团队只收到一份简报。" : "Receipt matched. One brief delivered."}</div>
-        </>}
-        {chapter === "byoa" && <>
-          <div className="request">{zh ? "把刚才的简报交给我的 Agent，准备跟进。" : "Hand the brief to my agent for follow-up."}</div>
-          <div><b>01 / {zh ? "云端" : "CLOUD"}</b>　{zh ? "共享只读简报" : "Share read-only brief"} #042</div>
-          <div className="artifact"><strong>▤ &nbsp; brief-042.md</strong><span>{zh ? "可读 3 条记录　·　无发送权限" : "3 records readable　·　Send disabled"}</span></div>
-          <div><b>02 / BYOA</b>　{zh ? "接手上下文，按到期时间排序" : "Context loaded. Sorted by due date."}</div>
-          <div className="result">✓ {zh ? "Orchid 最先到期，跟进草稿待你确认。" : "Orchid is up first. Draft ready for your review."}</div>
-        </>}
-        {chapter === "cli" && <>
-          <div className="command">$ brief list --due 7d --limit all</div>
-          <div className="error">× INVALID_LIMIT</div>
-          <div className="artifact"><strong>schema → integer [1, 100]</strong><span>{zh ? "要求正整数，Agent 自动修正参数" : "Integer required. Agent revises the argument."}</span></div>
-          <div className="command">$ brief list --due 7d --limit 3</div>
-          <div className="result">✓ {`{"accounts":["Orchid","Nova","Arc"]}`}</div>
-        </>}
-      </div>
+      <Workspace key={cycle} chapter={chapter} zh={zh} />
     </figure>
   );
 }
@@ -128,6 +164,15 @@ export function Lab() {
               <h2>{name}</h2>
               <h3>{title}</h3>
               <p>{description}</p>
+              {chapter !== "byoa" && (
+                <a className="project-link" href={`${SPECIFIC_AI_URL}/${locale === "zh" ? "zh-CN" : "en-US"}${chapter === "cloud" ? "#products" : "/cli"}`}
+                  target="_blank" rel="noreferrer">
+                  <Pixel icon={chapter === "cloud" ? "local" : "plug"} />
+                  <span>{chapter === "cloud" ? (locale === "zh" ? "在 Specific AI 查看我的工作" : "See my work at Specific AI") :
+                    (locale === "zh" ? "查看 Specific CLI 接入指南" : "Explore Specific CLI setup")}</span>
+                  <b aria-hidden="true">↗</b>
+                </a>
+              )}
             </div>
             <Replay chapter={chapter} zh={locale === "zh"} />
             <a className="next" href={`#${chapters[index + 1] ?? "top"}`}>

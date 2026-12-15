@@ -17,13 +17,13 @@ const DOCUMENT_META: Record<Locale, { lang: string; title: string; description: 
     lang: "en",
     title: "Ricky — Full-Stack & Harness Engineer",
     description:
-      "Ricky is a Full-Stack & Harness Engineer at Specific AI. Explore cloud agent runtimes, Bring Your Own Agent workflows and CLIs designed for agents.",
+      "Ricky is a Full-Stack & Harness Engineer at Specific AI. Explore cloud agents, Bring Your Own Agent workflows and a plug-and-play sales system.",
   },
   zh: {
     lang: "zh-CN",
     title: "Ricky — 全栈 & Harness Engineer",
     description:
-      "Ricky，Specific AI 全栈与 Harness Engineer，打造面向海外增长的 AI 员工平台与容器基础镜像，专注云端 Agent 运行时、BYOA 与 CLI 参数契约。",
+      "Ricky，Specific AI 全栈与 Harness Engineer，构建云端 AI 员工，探索 BYOA 与即插即用的外贸系统。",
   },
 };
 

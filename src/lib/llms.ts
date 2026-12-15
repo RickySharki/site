@@ -66,7 +66,7 @@ function buildLlmsIndex(): string {
   return [
     "# Ricky",
     "",
-    `> Personal site of Ricky, a ${en.roleSubtitle} at Specific AI. Explore cloud runtimes, BYOA workflows, agent-facing CLIs and container base images.`,
+    `> Personal site of Ricky, a ${en.roleSubtitle} at Specific AI. Explore cloud agents, BYOA workflows and plug-and-play sales capabilities.`,
     "",
     "Read the linked Markdown files for Ricky’s public profile, engineering work and tech shelf in English and Chinese. No browser JavaScript is required.",
     "",
