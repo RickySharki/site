@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { GlassButton } from "./components/liquid-glass";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Signature } from "./components/Signature";
-import { WorkDeck } from "./components/WorkDeck";
 import { GITHUB_URL, SITE_COPY, SPECIFIC_AI_URL, type DeckId } from "./data/content";
 import { useLocale } from "./state/locale";
 import { Stage, Lab } from "./components/Portfolio";
+
+const LazyWorkDeck = lazy(() =>
+  import("./components/WorkDeck").then((m) => ({ default: m.WorkDeck })),
+);
 
 function readHashDeck(): DeckId | null {
   if (typeof window === "undefined") return null;
@@ -18,6 +20,7 @@ function readHashDeck(): DeckId | null {
 export function HomePage() {
   const { locale, selectLocale } = useLocale();
   const [activeDeck, setActiveDeck] = useState<DeckId>(() => readHashDeck() ?? "platform");
+  const [shelfOpen, setShelfOpen] = useState<boolean>(() => readHashDeck() !== null);
 
   const copy = SITE_COPY[locale];
 
@@ -31,6 +34,7 @@ export function HomePage() {
       const next = readHashDeck();
       if (next) {
         setActiveDeck(next);
+        setShelfOpen(true);
         const shelf = document.querySelector<HTMLDetailsElement>("#shelf");
         if (shelf) {
           shelf.open = true;
@@ -52,6 +56,7 @@ export function HomePage() {
   }
 
   const nextLocale = locale === "zh" ? "en" : "zh";
+  const localeAria = `${copy.localeSwitcherLabel} · ${nextLocale === "en" ? "English" : "简体中文"}`;
 
   return (
     <>
@@ -65,14 +70,14 @@ export function HomePage() {
             <a href="#cloud">{locale === "zh" ? "云端 Agent" : "Cloud Agent"}</a>
             <a href="#byoa">BYOA</a>
             <a href="#cli">wuse-cli</a>
-            <GlassButton
-              size="sm"
-              tint={0.32}
-              aria-label={`${copy.localeSwitcherLabel} · ${nextLocale === "en" ? "English" : "简体中文"}`}
+            <button
+              type="button"
+              className="locale-toggle"
+              aria-label={localeAria}
               onClick={() => selectLocale(nextLocale)}
             >
               <span className="swap" key={locale}>{nextLocale === "en" ? "EN" : "中文"}</span>
-            </GlassButton>
+            </button>
           </div>
         </header>
         <main id="main-content">
@@ -80,16 +85,24 @@ export function HomePage() {
           <Lab />
         </main>
         <footer>
-          <details id="shelf">
+          <details
+            id="shelf"
+            open={shelfOpen}
+            onToggle={(e) => setShelfOpen((e.currentTarget as HTMLDetailsElement).open)}
+          >
             <summary>{copy.decks[2].title}</summary>
-            <WorkDeck
-              decks={copy.decks}
-              activeDeck={activeDeck}
-              ariaLabel={copy.deckTabsLabel}
-              detailsLabel={copy.details}
-              collapseLabel={copy.collapse}
-              onSelect={chooseDeck}
-            />
+            {shelfOpen && (
+              <Suspense fallback={<div id="deck" aria-busy="true" />}>
+                <LazyWorkDeck
+                  decks={copy.decks}
+                  activeDeck={activeDeck}
+                  ariaLabel={copy.deckTabsLabel}
+                  detailsLabel={copy.details}
+                  collapseLabel={copy.collapse}
+                  onSelect={chooseDeck}
+                />
+              </Suspense>
+            )}
           </details>
           <a href="#top">Ricky ↑</a>
           <div className="actions">
