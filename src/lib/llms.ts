@@ -72,7 +72,7 @@ function buildLlmsIndex(): string {
     "",
     "## Core Areas",
     "",
-    "- [wuse-cli](/#cli): Local keyword search over this site's public profile, available in the terminal or as the read-only search_ricky MCP tool.",
+    "- [wuse-cli](/#cli): Standalone Go binary (no Node.js, no API key) for local keyword search over this site's public profile, with an on-demand local daemon and the read-only search_ricky MCP tool (`/install.sh`, `/cli/checksums.txt`).",
     `- [${platform.title}](/llms/platform.txt): ${platform.summary}`,
     `- [${images.title}](/llms/images.txt): ${images.summary}`,
     `- [${tech.title}](/llms/tech.txt): ${tech.summary}`,

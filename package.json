@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "build:cli": "bash scripts/build-cli.sh dist",
+    "build": "tsc --noEmit && vite build && npm run build:cli",
     "preview": "vite preview"
   },
   "dependencies": {
